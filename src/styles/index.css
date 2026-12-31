@@ -927,17 +927,18 @@ a {
   justify-content: center;
 }
 
-@keyframes apollo-kenburns {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
+.ex-video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0f141b;
 }
 
-.ex-3d-img {
+.ex-3d-img-static {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
-  animation: apollo-kenburns 8s ease-in-out infinite;
 }
 
 [data-theme='light'] .video-player {

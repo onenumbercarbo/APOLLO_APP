@@ -127,6 +127,7 @@ export function MyWorkoutsPage({ plan, onStartWorkout }: MyWorkoutsPageProps) {
             </div>
 
             <ExerciseVideoPlayer
+              exerciseId={previewEx.exerciseId}
               name={previewEx.name}
               pattern={catalogPreview?.movementPattern ?? 'press'}
               youtubeQuery={catalogPreview?.youtubeQuery ?? `${previewEx.name} execucao correta short`}

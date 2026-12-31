@@ -14,6 +14,34 @@ import type {
 } from '../types/apollo';
 
 const STORAGE_KEY = 'apollo_app_state_v1';
+const LAST_ACTIVE_KEY = 'apollo_last_active_at';
+const SESSION_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 horas
+
+function readLastActive(): number {
+  try {
+    const raw = localStorage.getItem(LAST_ACTIVE_KEY);
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLastActive(ts = Date.now()) {
+  try {
+    localStorage.setItem(LAST_ACTIVE_KEY, String(ts));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearLastActive() {
+  try {
+    localStorage.removeItem(LAST_ACTIVE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function extractSpace(s: Partial<ApolloState>): UserDataSpace {
   return {
@@ -101,7 +129,19 @@ function loadState(): ApolloState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
-    return normalizeState(JSON.parse(raw) as Partial<ApolloState>, true);
+    const parsed = JSON.parse(raw) as Partial<ApolloState>;
+    const lastActive = readLastActive();
+    const isExpired =
+      !parsed.currentUserId ||
+      !lastActive ||
+      Date.now() - lastActive > SESSION_TIMEOUT_MS;
+    const next = normalizeState(parsed, isExpired);
+    if (!isExpired && next.currentUserId) {
+      writeLastActive();
+    } else if (isExpired) {
+      clearLastActive();
+    }
+    return next;
   } catch {
     return INITIAL_STATE;
   }
@@ -121,6 +161,63 @@ export function useApolloStore() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.admin.theme);
   }, [state.admin.theme]);
+
+  // Mantém a sessão ativa enquanto o app é usado e desloga após 2h sem acesso/atividade
+  useEffect(() => {
+    if (!state.currentUserId) return;
+
+    let lastRecorded = readLastActive() || Date.now();
+    writeLastActive(lastRecorded);
+
+    const expireIfNeeded = () => {
+      const stored = readLastActive();
+      if (!stored || Date.now() - stored > SESSION_TIMEOUT_MS) {
+        clearLastActive();
+        setState((prev) => ({ ...prev, currentUserId: null }));
+        return true;
+      }
+      return false;
+    };
+
+    const touch = () => {
+      if (expireIfNeeded()) return;
+      const now = Date.now();
+      if (now - lastRecorded > 30_000) {
+        lastRecorded = now;
+        writeLastActive(now);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        if (!expireIfNeeded()) {
+          const now = Date.now();
+          lastRecorded = now;
+          writeLastActive(now);
+        }
+      } else {
+        writeLastActive(Date.now());
+      }
+    };
+
+    const interval = window.setInterval(expireIfNeeded, 60_000);
+    window.addEventListener('pointerdown', touch, { passive: true });
+    window.addEventListener('keydown', touch, { passive: true });
+    window.addEventListener('scroll', touch, { passive: true });
+    window.addEventListener('touchstart', touch, { passive: true });
+    window.addEventListener('focus', handleVisibility);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+      window.removeEventListener('scroll', touch);
+      window.removeEventListener('touchstart', touch);
+      window.removeEventListener('focus', handleVisibility);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [state.currentUserId]);
 
   const currentUser: AppUserAccount | null =
     state.users.find((u) => u.id === state.currentUserId) ?? null;
@@ -244,6 +341,7 @@ export function useApolloStore() {
     if (found.password && found.password !== password) {
       return { ok: false, error: 'Usuário ou senha inválidos.' };
     }
+    writeLastActive();
     setState((prev) => {
       const space = prev.userDataById[found.id] ?? {
         profile: { ...INITIAL_STATE.profile, name: found.name },
@@ -284,6 +382,7 @@ export function useApolloStore() {
   };
 
   const logoutUser = () => {
+    clearLastActive();
     setState((prev) => ({ ...prev, currentUserId: null }));
   };
 

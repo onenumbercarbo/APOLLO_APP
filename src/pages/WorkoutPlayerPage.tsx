@@ -228,6 +228,7 @@ export function WorkoutPlayerPage({
             </div>
 
             <ExerciseVideoPlayer
+              exerciseId={activeEx.exerciseId}
               name={activeEx.name}
               pattern={catalogItem?.movementPattern ?? 'press'}
               youtubeQuery={catalogItem?.youtubeQuery ?? `${activeEx.name} execucao correta short`}
