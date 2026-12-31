@@ -2,6 +2,7 @@ import {
   Activity,
   Dumbbell,
   LayoutDashboard,
+  LogOut,
   Moon,
   Play,
   Settings,
@@ -18,15 +19,17 @@ interface SidebarProps {
   onToggleTheme: () => void;
   profile: UserProfile;
   modelLabel: string;
+  isAdmin: boolean;
+  onLogout: () => void;
 }
 
-const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof LayoutDashboard; badge?: string }[] = [
+const ALL_NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof LayoutDashboard; adminOnly?: boolean }[] = [
   { id: 'dashboard', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
   { id: 'generator', label: 'Gerador de Treino', shortLabel: 'Gerador', icon: Sparkles },
   { id: 'workouts', label: 'Meus Treinos', shortLabel: 'Treinos', icon: Dumbbell },
   { id: 'player', label: 'Executar Treino', shortLabel: 'Treinar', icon: Play },
   { id: 'evolution', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
-  { id: 'admin', label: 'Admin', shortLabel: 'Admin', icon: Settings },
+  { id: 'admin', label: 'Admin', shortLabel: 'Admin', icon: Settings, adminOnly: true },
 ];
 
 export function Sidebar({
@@ -36,13 +39,18 @@ export function Sidebar({
   onToggleTheme,
   profile,
   modelLabel,
+  isAdmin,
+  onLogout,
 }: SidebarProps) {
-  const initials = profile.name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('') || 'AP';
+  const navItems = ALL_NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+
+  const initials =
+    profile.name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase())
+      .join('') || 'AP';
 
   return (
     <>
@@ -55,15 +63,25 @@ export function Sidebar({
             <div className="brand-name" style={{ fontSize: '1.08rem' }}>Apollo</div>
           </div>
         </div>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={onToggleTheme}
-          aria-label="Alternar tema"
-        >
-          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          {theme === 'dark' ? 'Claro' : 'Escuro'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onToggleTheme}
+            aria-label="Alternar tema"
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onLogout}
+            aria-label="Trocar usuário"
+            title="Trocar usuário / Sair"
+          >
+            <LogOut size={16} />
+          </button>
+        </div>
       </header>
 
       <aside className="sidebar" aria-label="Navegação principal">
@@ -78,7 +96,7 @@ export function Sidebar({
         </div>
 
         <nav className="nav-list">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -90,7 +108,6 @@ export function Sidebar({
               >
                 <Icon size={18} strokeWidth={activeTab === item.id ? 2.3 : 1.9} />
                 <span>{item.label}</span>
-                {item.badge && <span className="nav-badge">{item.badge}</span>}
               </button>
             );
           })}
@@ -116,14 +133,24 @@ export function Sidebar({
             <div className="user-avatar">{initials}</div>
             <div className="user-meta">
               <div className="user-meta-name">{profile.name}</div>
-              <div className="user-meta-sub">{modelLabel}</div>
+              <div className="user-meta-sub">{isAdmin ? modelLabel : 'Usuário'}</div>
             </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ padding: 6 }}
+              onClick={onLogout}
+              title="Trocar usuário / Sair"
+              aria-label="Trocar usuário"
+            >
+              <LogOut size={16} />
+            </button>
           </div>
         </div>
       </aside>
 
       <nav className="mobile-nav" aria-label="Navegação mobile">
-        {NAV_ITEMS.slice(0, 5).map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <button
@@ -137,14 +164,6 @@ export function Sidebar({
             </button>
           );
         })}
-        <button
-          type="button"
-          className={`mobile-nav-item ${activeTab === 'admin' ? 'active' : ''}`}
-          onClick={() => onSelectTab('admin')}
-        >
-          <Settings size={19} />
-          <span>Admin</span>
-        </button>
       </nav>
     </>
   );

@@ -1,31 +1,99 @@
 import { useEffect, useState } from 'react';
-import { INITIAL_STATE } from '../data/initialState';
+import { DEFAULT_PLAN, INITIAL_STATE } from '../data/initialState';
 import type {
   AdminSettings,
   ApolloState,
+  AppUserAccount,
   BodyCheckIn,
   ThemeMode,
+  UserDataSpace,
   UserProfile,
+  UserRole,
   WorkoutPlan,
   WorkoutSessionLog,
 } from '../types/apollo';
 
 const STORAGE_KEY = 'apollo_app_state_v1';
 
+function extractSpace(s: Partial<ApolloState>): UserDataSpace {
+  return {
+    profile: { ...INITIAL_STATE.profile, ...s.profile },
+    activePlan: s.activePlan ?? DEFAULT_PLAN,
+    checkIns: Array.isArray(s.checkIns) ? s.checkIns : INITIAL_STATE.checkIns,
+    sessions: Array.isArray(s.sessions) ? s.sessions : INITIAL_STATE.sessions,
+    lastCheckInPromptDismissedAt: s.lastCheckInPromptDismissedAt ?? null,
+    nextDayIndex: typeof s.nextDayIndex === 'number' ? s.nextDayIndex : 0,
+  };
+}
+
+function normalizeState(parsed: Partial<ApolloState>): ApolloState {
+  const users: AppUserAccount[] =
+    Array.isArray(parsed.users) && parsed.users.length > 0
+      ? parsed.users
+      : [
+          {
+            id: 'user-admin',
+            username: 'admin',
+            name: parsed.profile?.name || 'Administrador',
+            role: 'admin',
+            password: '',
+            createdAt: new Date().toISOString(),
+            active: true,
+          },
+        ];
+
+  const userDataById: Record<string, UserDataSpace> = {
+    ...(parsed.userDataById ?? {}),
+  };
+
+  const fallbackAdmin = users.find((u) => u.role === 'admin') ?? users[0];
+  if (!userDataById[fallbackAdmin.id]) {
+    userDataById[fallbackAdmin.id] = extractSpace(parsed);
+  }
+
+  users.forEach((u) => {
+    if (!userDataById[u.id]) {
+      userDataById[u.id] = {
+        profile: {
+          ...INITIAL_STATE.profile,
+          name: u.name,
+        },
+        activePlan: DEFAULT_PLAN,
+        checkIns: [],
+        sessions: [],
+        lastCheckInPromptDismissedAt: null,
+        nextDayIndex: 0,
+      };
+    }
+  });
+
+  const validCurrentId =
+    parsed.currentUserId === null
+      ? null
+      : users.some((u) => u.id === parsed.currentUserId && u.active)
+        ? (parsed.currentUserId as string)
+        : fallbackAdmin.id;
+
+  const activeSpace = validCurrentId
+    ? userDataById[validCurrentId]
+    : userDataById[fallbackAdmin.id];
+
+  return {
+    ...INITIAL_STATE,
+    ...parsed,
+    ...activeSpace,
+    admin: { ...INITIAL_STATE.admin, ...parsed.admin },
+    users,
+    currentUserId: validCurrentId,
+    userDataById,
+  };
+}
+
 function loadState(): ApolloState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
-    const parsed = JSON.parse(raw) as Partial<ApolloState>;
-    return {
-      ...INITIAL_STATE,
-      ...parsed,
-      profile: { ...INITIAL_STATE.profile, ...parsed.profile },
-      admin: { ...INITIAL_STATE.admin, ...parsed.admin },
-      activePlan: parsed.activePlan ?? INITIAL_STATE.activePlan,
-      checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : INITIAL_STATE.checkIns,
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : INITIAL_STATE.sessions,
-    };
+    return normalizeState(JSON.parse(raw) as Partial<ApolloState>);
   } catch {
     return INITIAL_STATE;
   }
@@ -46,6 +114,34 @@ export function useApolloStore() {
     document.documentElement.setAttribute('data-theme', state.admin.theme);
   }, [state.admin.theme]);
 
+  const currentUser: AppUserAccount | null =
+    state.users.find((u) => u.id === state.currentUserId) ?? null;
+
+  const isAdmin = currentUser?.role === 'admin';
+
+  const updateCurrentSpace = (
+    updater: (space: UserDataSpace) => UserDataSpace,
+  ) => {
+    setState((prev) => {
+      const uid = prev.currentUserId;
+      if (!uid) return prev;
+      const currentSpace: UserDataSpace =
+        prev.userDataById[uid] ?? extractSpace(prev);
+      const nextSpace = updater(currentSpace);
+      return {
+        ...prev,
+        ...nextSpace,
+        userDataById: {
+          ...prev.userDataById,
+          [uid]: nextSpace,
+        },
+        users: prev.users.map((u) =>
+          u.id === uid ? { ...u, name: nextSpace.profile.name || u.name } : u,
+        ),
+      };
+    });
+  };
+
   const setTheme = (theme: ThemeMode) => {
     setState((prev) => ({
       ...prev,
@@ -58,9 +154,9 @@ export function useApolloStore() {
   };
 
   const updateProfile = (patch: Partial<UserProfile>) => {
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, ...patch },
+    updateCurrentSpace((space) => ({
+      ...space,
+      profile: { ...space.profile, ...patch },
     }));
   };
 
@@ -72,8 +168,8 @@ export function useApolloStore() {
   };
 
   const saveWorkoutPlan = (plan: WorkoutPlan) => {
-    setState((prev) => ({
-      ...prev,
+    updateCurrentSpace((space) => ({
+      ...space,
       activePlan: plan,
       nextDayIndex: 0,
     }));
@@ -90,11 +186,11 @@ export function useApolloStore() {
       date: new Date().toISOString(),
       ...input,
     };
-    setState((prev) => ({
-      ...prev,
-      checkIns: [...prev.checkIns, newItem],
+    updateCurrentSpace((space) => ({
+      ...space,
+      checkIns: [...space.checkIns, newItem],
       profile: {
-        ...prev.profile,
+        ...space.profile,
         weightKg: input.weightKg,
         bodyFatPct: input.bodyFatPct,
         musclePct: input.musclePct,
@@ -104,17 +200,17 @@ export function useApolloStore() {
   };
 
   const dismissCheckInBanner = () => {
-    setState((prev) => ({
-      ...prev,
+    updateCurrentSpace((space) => ({
+      ...space,
       lastCheckInPromptDismissedAt: new Date().toISOString(),
     }));
   };
 
   const recordWorkoutSession = (session: WorkoutSessionLog) => {
-    setState((prev) => ({
-      ...prev,
-      sessions: [...prev.sessions, session],
-      nextDayIndex: (prev.nextDayIndex + 1) % Math.max(prev.activePlan.days.length, 1),
+    updateCurrentSpace((space) => ({
+      ...space,
+      sessions: [...space.sessions, session],
+      nextDayIndex: (space.nextDayIndex + 1) % Math.max(space.activePlan.days.length, 1),
     }));
   };
 
@@ -124,6 +220,131 @@ export function useApolloStore() {
       if (found) return found.maxWeight;
     }
     return fallback;
+  };
+
+  // Multi-user management
+  const loginUser = (userId: string, password: string): { ok: boolean; error?: string } => {
+    const found = state.users.find((u) => u.id === userId);
+    if (!found) return { ok: false, error: 'Usuário não encontrado.' };
+    if (!found.active) return { ok: false, error: 'Este usuário está desativado.' };
+    if (found.password && found.password !== password) {
+      return { ok: false, error: 'Senha incorreta.' };
+    }
+    setState((prev) => {
+      const space = prev.userDataById[found.id] ?? {
+        profile: { ...INITIAL_STATE.profile, name: found.name },
+        activePlan: DEFAULT_PLAN,
+        checkIns: [],
+        sessions: [],
+        lastCheckInPromptDismissedAt: null,
+        nextDayIndex: 0,
+      };
+      return {
+        ...prev,
+        ...space,
+        currentUserId: found.id,
+        userDataById: {
+          ...prev.userDataById,
+          [found.id]: space,
+        },
+      };
+    });
+    return { ok: true };
+  };
+
+  const logoutUser = () => {
+    setState((prev) => ({ ...prev, currentUserId: null }));
+  };
+
+  const addUser = (input: {
+    name: string;
+    username: string;
+    password: string;
+    role: UserRole;
+  }): { ok: boolean; error?: string } => {
+    const name = input.name.trim();
+    const username = input.username.trim().toLowerCase().replace(/\s+/g, '');
+    if (!name || !username) {
+      return { ok: false, error: 'Informe nome e usuário (login).' };
+    }
+    if (state.users.some((u) => u.username.toLowerCase() === username)) {
+      return { ok: false, error: 'Já existe um usuário com este login.' };
+    }
+    const id = `user-${Date.now()}`;
+    const newUser: AppUserAccount = {
+      id,
+      username,
+      name,
+      role: input.role,
+      password: input.password.trim(),
+      createdAt: new Date().toISOString(),
+      active: true,
+    };
+    const newSpace: UserDataSpace = {
+      profile: {
+        name,
+        sex: 'masculino',
+        age: 25,
+        heightCm: 175,
+        weightKg: 75,
+        bodyFatPct: 18,
+        musclePct: 40,
+        goal: 'hipertrofia',
+        daysPerWeek: 4,
+        level: 'iniciante',
+      },
+      activePlan: DEFAULT_PLAN,
+      checkIns: [],
+      sessions: [],
+      lastCheckInPromptDismissedAt: null,
+      nextDayIndex: 0,
+    };
+    setState((prev) => ({
+      ...prev,
+      users: [...prev.users, newUser],
+      userDataById: {
+        ...prev.userDataById,
+        [id]: newSpace,
+      },
+    }));
+    return { ok: true };
+  };
+
+  const toggleUserActive = (userId: string): { ok: boolean; error?: string } => {
+    const target = state.users.find((u) => u.id === userId);
+    if (!target) return { ok: false, error: 'Usuário não encontrado.' };
+    if (target.id === state.currentUserId) {
+      return { ok: false, error: 'Você não pode desativar o usuário conectado.' };
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId ? { ...u, active: !u.active } : u,
+      ),
+    }));
+    return { ok: true };
+  };
+
+  const deleteUser = (userId: string): { ok: boolean; error?: string } => {
+    const target = state.users.find((u) => u.id === userId);
+    if (!target) return { ok: false, error: 'Usuário não encontrado.' };
+    if (target.id === state.currentUserId) {
+      return { ok: false, error: 'Você não pode excluir o usuário conectado.' };
+    }
+    const adminCount = state.users.filter((u) => u.role === 'admin').length;
+    if (target.role === 'admin' && adminCount <= 1) {
+      return { ok: false, error: 'O app precisa ter pelo menos 1 administrador.' };
+    }
+    setState((prev) => {
+      const nextMap = { ...prev.userDataById };
+      delete nextMap[userId];
+      return {
+        ...prev,
+        users: prev.users.filter((u) => u.id !== userId),
+        userDataById: nextMap,
+      };
+    });
+    return { ok: true };
   };
 
   const exportData = (): string => {
@@ -138,17 +359,18 @@ export function useApolloStore() {
     try {
       const parsed = JSON.parse(json) as Partial<ApolloState>;
       if (!parsed.profile || !parsed.activePlan) return false;
-      setState((prev) => ({
-        ...prev,
-        ...parsed,
-        admin: {
-          ...prev.admin,
-          ...parsed.admin,
-          apiKey: prev.admin.apiKey,
-          appsScriptUrl: prev.admin.appsScriptUrl,
-          appsScriptToken: prev.admin.appsScriptToken,
-        },
-      }));
+      setState((prev) =>
+        normalizeState({
+          ...parsed,
+          admin: {
+            ...prev.admin,
+            ...parsed.admin,
+            apiKey: prev.admin.apiKey,
+            appsScriptUrl: prev.admin.appsScriptUrl,
+            appsScriptToken: prev.admin.appsScriptToken,
+          },
+        }),
+      );
       return true;
     } catch {
       return false;
@@ -156,21 +378,19 @@ export function useApolloStore() {
   };
 
   const replaceSyncedState = (remote: Partial<ApolloState>) => {
-    setState((prev) => ({
-      ...prev,
-      ...remote,
-      profile: { ...prev.profile, ...remote.profile },
-      activePlan: remote.activePlan ?? prev.activePlan,
-      checkIns: Array.isArray(remote.checkIns) ? remote.checkIns : prev.checkIns,
-      sessions: Array.isArray(remote.sessions) ? remote.sessions : prev.sessions,
-      admin: {
-        ...prev.admin,
-        ...remote.admin,
-        apiKey: prev.admin.apiKey,
-        appsScriptUrl: prev.admin.appsScriptUrl,
-        appsScriptToken: prev.admin.appsScriptToken,
-      },
-    }));
+    setState((prev) =>
+      normalizeState({
+        ...prev,
+        ...remote,
+        admin: {
+          ...prev.admin,
+          ...remote.admin,
+          apiKey: prev.admin.apiKey,
+          appsScriptUrl: prev.admin.appsScriptUrl,
+          appsScriptToken: prev.admin.appsScriptToken,
+        },
+      }),
+    );
   };
 
   const resetDemoData = () => {
@@ -202,6 +422,8 @@ export function useApolloStore() {
 
   return {
     state,
+    currentUser,
+    isAdmin,
     setTheme,
     toggleTheme,
     updateProfile,
@@ -211,6 +433,11 @@ export function useApolloStore() {
     dismissCheckInBanner,
     recordWorkoutSession,
     getPreviousMaxWeight,
+    loginUser,
+    logoutUser,
+    addUser,
+    toggleUserActive,
+    deleteUser,
     exportData,
     importData,
     replaceSyncedState,

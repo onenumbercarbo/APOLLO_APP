@@ -11,10 +11,15 @@ import {
   Loader2,
   Moon,
   RotateCcw,
+  Shield,
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   Upload,
+  User,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import {
   loadStateFromAppsScript,
@@ -22,13 +27,22 @@ import {
   saveStateToAppsScript,
 } from '../services/appsScriptService';
 import { GEMINI_MODELS, testGeminiConnection } from '../services/geminiService';
-import type { AdminSettings, ApolloState, ThemeMode } from '../types/apollo';
+import type { AdminSettings, ApolloState, ThemeMode, UserRole } from '../types/apollo';
 
 interface AdminPageProps {
   state: ApolloState;
   admin: AdminSettings;
+  currentUserId: string;
   onUpdateAdmin: (patch: Partial<AdminSettings>) => void;
   onSetTheme: (theme: ThemeMode) => void;
+  onAddUser: (input: {
+    name: string;
+    username: string;
+    password: string;
+    role: UserRole;
+  }) => { ok: boolean; error?: string };
+  onToggleUserActive: (userId: string) => { ok: boolean; error?: string };
+  onDeleteUser: (userId: string) => { ok: boolean; error?: string };
   onExport: () => string;
   onImport: (json: string) => boolean;
   onReplaceSyncedState: (remote: Partial<ApolloState>) => void;
@@ -39,8 +53,12 @@ interface AdminPageProps {
 export function AdminPage({
   state,
   admin,
+  currentUserId,
   onUpdateAdmin,
   onSetTheme,
+  onAddUser,
+  onToggleUserActive,
+  onDeleteUser,
   onExport,
   onImport,
   onReplaceSyncedState,
@@ -55,7 +73,33 @@ export function AdminPage({
   const [gasBusy, setGasBusy] = useState<'ping' | 'push' | 'pull' | null>(null);
   const [gasStatus, setGasStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
+  const [newName, setNewName] = useState('');
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState<UserRole>('user');
+  const [userError, setUserError] = useState<string | null>(null);
+
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleCreateUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = onAddUser({
+      name: newName,
+      username: newUsername,
+      password: newPassword,
+      role: newRole,
+    });
+    if (!res.ok) {
+      setUserError(res.error || 'Erro ao cadastrar usuário.');
+      return;
+    }
+    setUserError(null);
+    setNewName('');
+    setNewUsername('');
+    setNewPassword('');
+    setNewRole('user');
+    onToast('Usuário cadastrado com sucesso!');
+  };
 
   const handleTest = async () => {
     setTesting(true);
@@ -162,6 +206,141 @@ export function AdminPage({
           <p className="page-subtitle">
             Gerencie o modelo da API Gemini, o back-end Google Apps Script, aparência e backups.
           </p>
+        </div>
+      </div>
+
+      {/* Gestão de Usuários */}
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div className="card-header">
+          <div>
+            <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Users size={18} style={{ color: 'var(--accent)' }} />
+              Usuários do App
+            </h2>
+            <p className="card-subtitle">
+              Cadastre outros usuários com treinos e evolução isolados. Usuários comuns não têm acesso ao Admin.
+            </p>
+          </div>
+          <span className="tag tag-accent tabular">{state.users.length} usuário(s)</span>
+        </div>
+
+        <form onSubmit={handleCreateUser} className="form-stack" style={{ marginBottom: 18 }}>
+          <div className="form-row-3">
+            <div className="form-group">
+              <label htmlFor="new-user-name" className="form-label">Nome</label>
+              <input
+                id="new-user-name"
+                type="text"
+                className="input"
+                placeholder="Ex: Maria Souza"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="new-user-login" className="form-label">Usuário (login)</label>
+              <input
+                id="new-user-login"
+                type="text"
+                className="input"
+                placeholder="Ex: maria"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="new-user-pass" className="form-label">Senha (opcional)</label>
+              <input
+                id="new-user-pass"
+                type="password"
+                className="input"
+                placeholder="Deixe vazio para entrar direto"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="footer-action-group" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <label htmlFor="new-user-role" className="form-label" style={{ margin: 0 }}>Perfil:</label>
+              <select
+                id="new-user-role"
+                className="select"
+                style={{ width: 'auto', padding: '8px 12px' }}
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value as UserRole)}
+              >
+                <option value="user">Usuário (sem Admin)</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+
+            <button type="submit" className="btn btn-primary btn-sm">
+              <UserPlus size={15} />
+              Adicionar Usuário
+            </button>
+          </div>
+
+          {userError && (
+            <div className="alert alert-danger">
+              <span>{userError}</span>
+            </div>
+          )}
+        </form>
+
+        <div className="exercise-list">
+          {state.users.map((u) => {
+            const isCurrent = u.id === currentUserId;
+            return (
+              <div key={u.id} className="exercise-item">
+                <div className="exercise-item-main">
+                  <span className="user-avatar" style={{ width: 32, height: 32 }}>
+                    {u.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="exercise-item-title">
+                      {u.name} {isCurrent ? '(você)' : ''}
+                    </div>
+                    <div className="exercise-item-sub">
+                      @{u.username} • {u.password ? 'Com senha' : 'Sem senha'} • {u.active ? 'Ativo' : 'Desativado'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="exercise-item-tags">
+                  <span className={`tag ${u.role === 'admin' ? 'tag-accent' : ''}`}>
+                    {u.role === 'admin' ? 'Admin' : 'Usuário'}
+                  </span>
+                  {!isCurrent && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          const r = onToggleUserActive(u.id);
+                          onToast(r.ok ? (u.active ? 'Usuário desativado.' : 'Usuário ativado.') : r.error || 'Erro');
+                        }}
+                      >
+                        {u.active ? 'Desativar' : 'Ativar'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        aria-label={`Excluir ${u.name}`}
+                        onClick={() => {
+                          const r = onDeleteUser(u.id);
+                          onToast(r.ok ? 'Usuário removido.' : r.error || 'Erro');
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

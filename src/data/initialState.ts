@@ -424,4 +424,37 @@ export const INITIAL_STATE: ApolloState = {
   sessions: INITIAL_SESSIONS,
   lastCheckInPromptDismissedAt: null,
   nextDayIndex: 0,
+  users: [
+    {
+      id: 'user-admin',
+      username: 'admin',
+      name: 'Lucas Silva',
+      role: 'admin',
+      password: '',
+      createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
+      active: true,
+    },
+  ],
+  currentUserId: 'user-admin',
+  userDataById: {
+    'user-admin': {
+      profile: {
+        name: 'Lucas Silva',
+        sex: 'masculino',
+        age: 28,
+        heightCm: 178,
+        weightKg: 78.4,
+        bodyFatPct: 16.2,
+        musclePct: 42.8,
+        goal: 'hipertrofia',
+        daysPerWeek: 4,
+        level: 'intermediario',
+      },
+      activePlan: DEFAULT_PLAN,
+      checkIns: INITIAL_CHECK_INS,
+      sessions: INITIAL_SESSIONS,
+      lastCheckInPromptDismissedAt: null,
+      nextDayIndex: 0,
+    },
+  },
 };

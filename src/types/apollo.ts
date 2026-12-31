@@ -137,6 +137,27 @@ export interface AdminSettings {
   appsScriptToken: string;
 }
 
+export type UserRole = 'admin' | 'user';
+
+export interface AppUserAccount {
+  id: string;
+  username: string;
+  name: string;
+  role: UserRole;
+  password: string;
+  createdAt: string;
+  active: boolean;
+}
+
+export interface UserDataSpace {
+  profile: UserProfile;
+  activePlan: WorkoutPlan;
+  checkIns: BodyCheckIn[];
+  sessions: WorkoutSessionLog[];
+  lastCheckInPromptDismissedAt: string | null;
+  nextDayIndex: number;
+}
+
 export interface ApolloState {
   profile: UserProfile;
   admin: AdminSettings;
@@ -145,4 +166,7 @@ export interface ApolloState {
   sessions: WorkoutSessionLog[];
   lastCheckInPromptDismissedAt: string | null;
   nextDayIndex: number;
+  users: AppUserAccount[];
+  currentUserId: string | null;
+  userDataById: Record<string, UserDataSpace>;
 }

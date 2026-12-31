@@ -27,6 +27,7 @@ interface AiGeneratorPageProps {
   profile: UserProfile;
   admin: AdminSettings;
   activePlan: WorkoutPlan;
+  isAdmin: boolean;
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
   onSavePlan: (plan: WorkoutPlan) => void;
   onStartWorkout: (dayId: string) => void;
@@ -44,6 +45,7 @@ export function AiGeneratorPage({
   profile,
   admin,
   activePlan,
+  isAdmin,
   onUpdateProfile,
   onSavePlan,
   onStartWorkout,
@@ -101,29 +103,31 @@ export function AiGeneratorPage({
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Gerador de Treino IA</h1>
+          <h1 className="page-title">Gerador de Treino</h1>
           <p className="page-subtitle">
             Personalize seu perfil corporal e objetivo para montar a divisão mais assertiva.
           </p>
         </div>
-        <div className="header-actions">
-          <button type="button" className="tag tag-indigo" onClick={onOpenAdmin} style={{ cursor: 'pointer' }}>
-            <Sparkles size={13} />
-            {hasAppsScript
-              ? `Apps Script • ${admin.selectedModel}`
-              : hasKey
-                ? `Modelo: ${admin.selectedModel}`
-                : 'Modo Demo (sem chave)'}
-          </button>
-        </div>
+        {isAdmin && (
+          <div className="header-actions">
+            <button type="button" className="tag tag-indigo" onClick={onOpenAdmin} style={{ cursor: 'pointer' }}>
+              <Sparkles size={13} />
+              {hasAppsScript
+                ? `Apps Script • ${admin.selectedModel}`
+                : hasKey
+                  ? `Modelo: ${admin.selectedModel}`
+                  : 'Modo Demo (sem chave)'}
+            </button>
+          </div>
+        )}
       </div>
 
-      {!hasAiBackend && (
+      {!hasAiBackend && isAdmin && (
         <div className="alert alert-info" style={{ marginBottom: 18 }}>
           <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
           <span>
-            Nenhum back-end de IA configurado. Ao clicar em <strong>Gerar Treino</strong>, o Apollo
-            usará o <strong>Gerador Local (Modo Demo)</strong>. Para usar a IA real (<code>{admin.selectedModel}</code>),{' '}
+            Nenhum servidor configurado. Ao clicar em <strong>Gerar Treino</strong>, o Apollo
+            usará o <strong>Modo Demo local</strong>. Para usar o motor completo (<code>{admin.selectedModel}</code>),{' '}
             <button
               type="button"
               onClick={onOpenAdmin}

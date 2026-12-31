@@ -7,6 +7,7 @@ import { AdminPage } from './pages/AdminPage';
 import { AiGeneratorPage } from './pages/AiGeneratorPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EvolutionPage } from './pages/EvolutionPage';
+import { LoginPage } from './pages/LoginPage';
 import { MyWorkoutsPage } from './pages/MyWorkoutsPage';
 import { WorkoutPlayerPage } from './pages/WorkoutPlayerPage';
 import type { NavTab, WorkoutSessionLog } from './types/apollo';
@@ -14,6 +15,8 @@ import type { NavTab, WorkoutSessionLog } from './types/apollo';
 export default function App() {
   const {
     state,
+    currentUser,
+    isAdmin,
     setTheme,
     toggleTheme,
     updateProfile,
@@ -23,6 +26,11 @@ export default function App() {
     dismissCheckInBanner,
     recordWorkoutSession,
     getPreviousMaxWeight,
+    loginUser,
+    logoutUser,
+    addUser,
+    toggleUserActive,
+    deleteUser,
     exportData,
     importData,
     replaceSyncedState,
@@ -41,6 +49,25 @@ export default function App() {
     setToast(msg);
     window.setTimeout(() => setToast(null), 3200);
   };
+
+  if (!currentUser) {
+    return (
+      <LoginPage
+        users={state.users}
+        theme={state.admin.theme}
+        onToggleTheme={toggleTheme}
+        onLogin={(userId, password) => {
+          const res = loginUser(userId, password);
+          if (res.ok) {
+            setActiveTab('dashboard');
+          }
+          return res;
+        }}
+      />
+    );
+  }
+
+  const effectiveTab: NavTab = !isAdmin && activeTab === 'admin' ? 'dashboard' : activeTab;
 
   const handleStartWorkout = (dayId: string) => {
     setActiveDayId(dayId);
@@ -84,16 +111,21 @@ export default function App() {
   return (
     <div className="app-shell">
       <Sidebar
-        activeTab={activeTab}
+        activeTab={effectiveTab}
         onSelectTab={setActiveTab}
         theme={state.admin.theme}
         onToggleTheme={toggleTheme}
         profile={state.profile}
         modelLabel={modelLabel}
+        isAdmin={isAdmin}
+        onLogout={() => {
+          logoutUser();
+          setActiveTab('dashboard');
+        }}
       />
 
       <main className="main-content">
-        {activeTab === 'dashboard' && (
+        {effectiveTab === 'dashboard' && (
           <DashboardPage
             state={state}
             isCheckInDue={isCheckInDue}
@@ -104,11 +136,12 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'generator' && (
+        {effectiveTab === 'generator' && (
           <AiGeneratorPage
             profile={state.profile}
             admin={state.admin}
             activePlan={state.activePlan}
+            isAdmin={isAdmin}
             onUpdateProfile={updateProfile}
             onSavePlan={(plan) => {
               saveWorkoutPlan(plan);
@@ -119,16 +152,16 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'workouts' && (
+        {effectiveTab === 'workouts' && (
           <MyWorkoutsPage
             plan={state.activePlan}
             onStartWorkout={handleStartWorkout}
           />
         )}
 
-        {activeTab === 'player' && activeDay && (
+        {effectiveTab === 'player' && activeDay && (
           <WorkoutPlayerPage
-            key={activeDay.id}
+            key={`${currentUser.id}-${activeDay.id}`}
             day={activeDay}
             sessions={state.sessions}
             getPreviousMaxWeight={getPreviousMaxWeight}
@@ -136,19 +169,23 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'evolution' && (
+        {effectiveTab === 'evolution' && (
           <EvolutionPage
             state={state}
             onOpenCheckIn={() => setCheckInOpen(true)}
           />
         )}
 
-        {activeTab === 'admin' && (
+        {effectiveTab === 'admin' && isAdmin && (
           <AdminPage
             state={state}
             admin={state.admin}
+            currentUserId={currentUser.id}
             onUpdateAdmin={updateAdmin}
             onSetTheme={setTheme}
+            onAddUser={addUser}
+            onToggleUserActive={toggleUserActive}
+            onDeleteUser={deleteUser}
             onExport={exportData}
             onImport={importData}
             onReplaceSyncedState={replaceSyncedState}
