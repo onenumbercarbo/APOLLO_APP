@@ -83,7 +83,7 @@ export default function App() {
   };
 
   const handleSaveCheckIn = (
-    data: { weightKg: number; bodyFatPct: number; musclePct: number },
+    data: Omit<import('./types/apollo').BodyCheckIn, 'id' | 'date'>,
     recalibrateWithAi: boolean,
   ) => {
     addBodyCheckIn(data);

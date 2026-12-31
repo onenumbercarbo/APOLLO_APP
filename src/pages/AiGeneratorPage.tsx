@@ -188,39 +188,184 @@ export function AiGeneratorPage({
               </div>
             </div>
 
-            <div className="form-row-3">
-              <div className="form-group">
-                <label htmlFor="prof-weight" className="form-label">Peso (kg)</label>
-                <input
-                  id="prof-weight"
-                  type="number"
-                  step="0.1"
-                  className="input tabular"
-                  value={profile.weightKg}
-                  onChange={(e) => onUpdateProfile({ weightKg: Number(e.target.value) || 0 })}
-                />
+            <div className="form-group">
+              <span className="form-label" style={{ color: 'var(--accent)' }}>
+                Métricas corporais (bioimpedância)
+              </span>
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label htmlFor="prof-weight" className="form-label">Peso (kg)</label>
+                  <input
+                    id="prof-weight"
+                    type="number"
+                    step="0.01"
+                    className="input tabular"
+                    value={profile.weightKg}
+                    onChange={(e) => onUpdateProfile({ weightKg: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="prof-bmi" className="form-label">IMC</label>
+                  <input
+                    id="prof-bmi"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 24.9"
+                    value={profile.bmi ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        bmi: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
               </div>
-              <div className="form-group">
-                <label htmlFor="prof-fat" className="form-label">% Gordura</label>
-                <input
-                  id="prof-fat"
-                  type="number"
-                  step="0.1"
-                  className="input tabular"
-                  value={profile.bodyFatPct}
-                  onChange={(e) => onUpdateProfile({ bodyFatPct: Number(e.target.value) || 0 })}
-                />
+
+              <div className="form-row-2" style={{ marginTop: 8 }}>
+                <div className="form-group">
+                  <label htmlFor="prof-fat" className="form-label">Gordura (%)</label>
+                  <input
+                    id="prof-fat"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    value={profile.bodyFatPct}
+                    onChange={(e) => onUpdateProfile({ bodyFatPct: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="prof-fat-kg" className="form-label">Peso da gordura (kg)</label>
+                  <input
+                    id="prof-fat-kg"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 15.5"
+                    value={profile.fatWeightKg ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        fatWeightKg: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
               </div>
-              <div className="form-group">
-                <label htmlFor="prof-muscle" className="form-label">% Músculo</label>
-                <input
-                  id="prof-muscle"
-                  type="number"
-                  step="0.1"
-                  className="input tabular"
-                  value={profile.musclePct}
-                  onChange={(e) => onUpdateProfile({ musclePct: Number(e.target.value) || 0 })}
-                />
+
+              <div className="form-row-2" style={{ marginTop: 8 }}>
+                <div className="form-group">
+                  <label htmlFor="prof-skel-pct" className="form-label">Massa musc. esquelética (%)</label>
+                  <input
+                    id="prof-skel-pct"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 40.6"
+                    value={profile.skeletalMusclePct ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        skeletalMusclePct: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="prof-skel-kg" className="form-label">Peso musc. esquelética (kg)</label>
+                  <input
+                    id="prof-skel-kg"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 28.5"
+                    value={profile.skeletalMuscleWeightKg ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        skeletalMuscleWeightKg: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-2" style={{ marginTop: 8 }}>
+                <div className="form-group">
+                  <label htmlFor="prof-muscle" className="form-label">Registro massa muscular (%)</label>
+                  <input
+                    id="prof-muscle"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    value={profile.musclePct}
+                    onChange={(e) => onUpdateProfile({ musclePct: Number(e.target.value) || 0 })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="prof-muscle-kg" className="form-label">Peso massa muscular (kg)</label>
+                  <input
+                    id="prof-muscle-kg"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 51.9"
+                    value={profile.muscleWeightKg ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        muscleWeightKg: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="form-row-3" style={{ marginTop: 8 }}>
+                <div className="form-group">
+                  <label htmlFor="prof-water-pct" className="form-label">Água (%)</label>
+                  <input
+                    id="prof-water-pct"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 55.1"
+                    value={profile.waterPct ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        waterPct: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="prof-water-kg" className="form-label">Peso água (kg)</label>
+                  <input
+                    id="prof-water-kg"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 38.7"
+                    value={profile.waterWeightKg ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        waterWeightKg: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="prof-visceral" className="form-label">Gordura visceral</label>
+                  <input
+                    id="prof-visceral"
+                    type="number"
+                    step="0.1"
+                    className="input tabular"
+                    placeholder="Ex: 10.5"
+                    value={profile.visceralFat ?? ''}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        visceralFat: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
               </div>
             </div>
 

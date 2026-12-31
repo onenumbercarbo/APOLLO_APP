@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Activity, Lock, Moon, Shield, Sun, User } from 'lucide-react';
+import { Lock, Moon, Shield, Sun, User } from 'lucide-react';
 import type { AppUserAccount, ThemeMode } from '../types/apollo';
+
+const APOLLO_LOGO = `${import.meta.env.BASE_URL}apollo-logo.png`;
 
 interface LoginPageProps {
   users: AppUserAccount[];
@@ -44,33 +46,35 @@ export function LoginPage({
         background: 'var(--bg-app)',
       }}
     >
-      <div className="card" style={{ width: '100%', maxWidth: 440, padding: 28 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 24,
-          }}
+      <div className="card" style={{ width: '100%', maxWidth: 440, padding: 28, position: 'relative' }}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={onToggleTheme}
+          aria-label="Alternar tema"
+          style={{ position: 'absolute', top: 18, right: 18 }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-            <div className="brand-mark">
-              <Activity size={20} strokeWidth={2.6} />
-            </div>
-            <div>
-              <div className="brand-name">Apollo</div>
-              <div className="brand-sub">Treino Inteligente</div>
-            </div>
-          </div>
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
 
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={onToggleTheme}
-            aria-label="Alternar tema"
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: 16,
+              padding: '8px 16px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 4px 18px rgba(0,0,0,0.12)',
+            }}
           >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
+            <img
+              src={APOLLO_LOGO}
+              alt="Apollo"
+              style={{ width: 140, height: 140, objectFit: 'contain' }}
+            />
+          </div>
         </div>
 
         <h1 className="page-title" style={{ fontSize: '1.35rem', marginBottom: 4 }}>

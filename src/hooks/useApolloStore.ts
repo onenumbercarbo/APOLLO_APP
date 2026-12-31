@@ -175,12 +175,7 @@ export function useApolloStore() {
     }));
   };
 
-  const addBodyCheckIn = (input: {
-    weightKg: number;
-    bodyFatPct: number;
-    musclePct: number;
-    note?: string;
-  }) => {
+  const addBodyCheckIn = (input: Omit<BodyCheckIn, 'id' | 'date'>) => {
     const newItem: BodyCheckIn = {
       id: `ci-${Date.now()}`,
       date: new Date().toISOString(),
@@ -194,6 +189,14 @@ export function useApolloStore() {
         weightKg: input.weightKg,
         bodyFatPct: input.bodyFatPct,
         musclePct: input.musclePct,
+        ...(input.bmi !== undefined ? { bmi: input.bmi } : {}),
+        ...(input.fatWeightKg !== undefined ? { fatWeightKg: input.fatWeightKg } : {}),
+        ...(input.skeletalMusclePct !== undefined ? { skeletalMusclePct: input.skeletalMusclePct } : {}),
+        ...(input.skeletalMuscleWeightKg !== undefined ? { skeletalMuscleWeightKg: input.skeletalMuscleWeightKg } : {}),
+        ...(input.muscleWeightKg !== undefined ? { muscleWeightKg: input.muscleWeightKg } : {}),
+        ...(input.waterPct !== undefined ? { waterPct: input.waterPct } : {}),
+        ...(input.waterWeightKg !== undefined ? { waterWeightKg: input.waterWeightKg } : {}),
+        ...(input.visceralFat !== undefined ? { visceralFat: input.visceralFat } : {}),
       },
       lastCheckInPromptDismissedAt: null,
     }));

@@ -1,5 +1,4 @@
 import {
-  Activity,
   Dumbbell,
   LayoutDashboard,
   LogOut,
@@ -11,6 +10,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { NavTab, ThemeMode, UserProfile } from '../types/apollo';
+
+const APOLLO_ICON = `${import.meta.env.BASE_URL}apollo-icon.png`;
 
 interface SidebarProps {
   activeTab: NavTab;
@@ -56,8 +57,8 @@ export function Sidebar({
     <>
       <header className="mobile-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className="brand-mark" style={{ width: 32, height: 32, fontSize: '0.88rem' }}>
-            <Activity size={18} strokeWidth={2.5} />
+          <div className="brand-mark" style={{ width: 34, height: 34, background: '#ffffff', padding: 2, overflow: 'hidden' }}>
+            <img src={APOLLO_ICON} alt="Apollo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           <div>
             <div className="brand-name" style={{ fontSize: '1.08rem' }}>Apollo</div>
@@ -86,8 +87,8 @@ export function Sidebar({
 
       <aside className="sidebar" aria-label="Navegação principal">
         <div className="brand">
-          <div className="brand-mark">
-            <Activity size={20} strokeWidth={2.6} />
+          <div className="brand-mark" style={{ width: 40, height: 40, background: '#ffffff', padding: 3, overflow: 'hidden' }}>
+            <img src={APOLLO_ICON} alt="Apollo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           <div>
             <div className="brand-name">Apollo</div>

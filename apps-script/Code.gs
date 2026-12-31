@@ -260,8 +260,16 @@ function handleGenerateWorkout(profile, requestedModel, catalog) {
     '- Idade: ' + profile.age + ' anos\n' +
     '- Altura: ' + profile.heightCm + ' cm\n' +
     '- Peso atual: ' + profile.weightKg + ' kg\n' +
-    '- Percentual de gordura: ' + profile.bodyFatPct + '%\n' +
-    '- Percentual de músculo: ' + profile.musclePct + '%\n' +
+    (profile.bmi !== undefined ? '- IMC: ' + profile.bmi + '\n' : '') +
+    '- Gordura (%): ' + profile.bodyFatPct + '%\n' +
+    (profile.fatWeightKg !== undefined ? '- Peso da gordura: ' + profile.fatWeightKg + ' kg\n' : '') +
+    (profile.skeletalMusclePct !== undefined ? '- Massa muscular esquelética (%): ' + profile.skeletalMusclePct + '%\n' : '') +
+    (profile.skeletalMuscleWeightKg !== undefined ? '- Peso da massa muscular esquelética: ' + profile.skeletalMuscleWeightKg + ' kg\n' : '') +
+    '- Registro de massa muscular (%): ' + profile.musclePct + '%\n' +
+    (profile.muscleWeightKg !== undefined ? '- Peso da massa muscular: ' + profile.muscleWeightKg + ' kg\n' : '') +
+    (profile.waterPct !== undefined ? '- Água (%): ' + profile.waterPct + '%\n' : '') +
+    (profile.waterWeightKg !== undefined ? '- Peso da água: ' + profile.waterWeightKg + ' kg\n' : '') +
+    (profile.visceralFat !== undefined ? '- Gordura visceral: ' + profile.visceralFat + '\n' : '') +
     '- Objetivo principal: ' + (goalLabels[profile.goal] || profile.goal) + '\n' +
     '- Dias disponíveis por semana: ' + profile.daysPerWeek + '\n' +
     '- Nível de experiência: ' + profile.level + '\n\n' +

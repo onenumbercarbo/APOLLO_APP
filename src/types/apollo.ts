@@ -110,8 +110,16 @@ export interface BodyCheckIn {
   id: string;
   date: string;
   weightKg: number;
+  bmi?: number;
   bodyFatPct: number;
+  fatWeightKg?: number;
+  skeletalMusclePct?: number;
+  skeletalMuscleWeightKg?: number;
   musclePct: number;
+  muscleWeightKg?: number;
+  waterPct?: number;
+  waterWeightKg?: number;
+  visceralFat?: number;
   note?: string;
 }
 
@@ -121,8 +129,16 @@ export interface UserProfile {
   age: number;
   heightCm: number;
   weightKg: number;
+  bmi?: number;
   bodyFatPct: number;
+  fatWeightKg?: number;
+  skeletalMusclePct?: number;
+  skeletalMuscleWeightKg?: number;
   musclePct: number;
+  muscleWeightKg?: number;
+  waterPct?: number;
+  waterWeightKg?: number;
+  visceralFat?: number;
   goal: UserGoal;
   daysPerWeek: number;
   level: ExperienceLevel;

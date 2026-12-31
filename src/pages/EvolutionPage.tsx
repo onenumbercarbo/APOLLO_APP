@@ -156,8 +156,11 @@ export function EvolutionPage({ state, onOpenCheckIn }: EvolutionPageProps) {
                 <tr>
                   <th>Data</th>
                   <th>Peso</th>
-                  <th>% Gordura</th>
-                  <th>% Músculo</th>
+                  <th>IMC</th>
+                  <th>Gordura</th>
+                  <th>Músculo</th>
+                  <th>Água</th>
+                  <th>Visceral</th>
                 </tr>
               </thead>
               <tbody>
@@ -165,10 +168,13 @@ export function EvolutionPage({ state, onOpenCheckIn }: EvolutionPageProps) {
                   <tr key={ci.id}>
                     <td>{new Date(ci.date).toLocaleDateString('pt-BR')}</td>
                     <td className="tabular" style={{ fontWeight: 600 }}>{ci.weightKg.toFixed(1).replace('.', ',')} kg</td>
+                    <td className="tabular">{ci.bmi !== undefined ? ci.bmi.toFixed(1).replace('.', ',') : '—'}</td>
                     <td className="tabular">{ci.bodyFatPct.toFixed(1).replace('.', ',')}%</td>
                     <td className="tabular" style={{ color: 'var(--accent)', fontWeight: 600 }}>
                       {ci.musclePct.toFixed(1).replace('.', ',')}%
                     </td>
+                    <td className="tabular">{ci.waterPct !== undefined ? `${ci.waterPct.toFixed(1).replace('.', ',')}%` : '—'}</td>
+                    <td className="tabular">{ci.visceralFat !== undefined ? ci.visceralFat.toFixed(1).replace('.', ',') : '—'}</td>
                   </tr>
                 ))}
               </tbody>

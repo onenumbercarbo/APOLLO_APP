@@ -111,9 +111,9 @@ Crie um plano de treino semanal altamente assertivo para o seguinte perfil:
 - Sexo: ${profile.sex}
 - Idade: ${profile.age} anos
 - Altura: ${profile.heightCm} cm
-- Peso atual: ${profile.weightKg} kg
-- Percentual de gordura: ${profile.bodyFatPct}%
-- Percentual de músculo: ${profile.musclePct}%
+- Peso atual: ${profile.weightKg} kg${profile.bmi !== undefined ? `\n- IMC: ${profile.bmi}` : ''}
+- Gordura (%): ${profile.bodyFatPct}%${profile.fatWeightKg !== undefined ? `\n- Peso da gordura: ${profile.fatWeightKg} kg` : ''}${profile.skeletalMusclePct !== undefined ? `\n- Massa muscular esquelética (%): ${profile.skeletalMusclePct}%` : ''}${profile.skeletalMuscleWeightKg !== undefined ? `\n- Peso da massa muscular esquelética: ${profile.skeletalMuscleWeightKg} kg` : ''}
+- Registro de massa muscular (%): ${profile.musclePct}%${profile.muscleWeightKg !== undefined ? `\n- Peso da massa muscular: ${profile.muscleWeightKg} kg` : ''}${profile.waterPct !== undefined ? `\n- Água corporal (%): ${profile.waterPct}%` : ''}${profile.waterWeightKg !== undefined ? `\n- Peso da água: ${profile.waterWeightKg} kg` : ''}${profile.visceralFat !== undefined ? `\n- Gordura visceral: ${profile.visceralFat}` : ''}
 - Objetivo principal: ${goalLabel[profile.goal]}
 - Dias disponíveis por semana: ${profile.daysPerWeek}
 - Nível de experiência: ${profile.level}
