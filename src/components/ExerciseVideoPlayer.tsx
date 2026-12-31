@@ -9,6 +9,39 @@ interface ExerciseVideoPlayerProps {
   muscleGroup?: string;
 }
 
+const BASE = import.meta.env.BASE_URL;
+
+function resolveExerciseImage(
+  name: string,
+  pattern: MovementPattern,
+  muscleGroup?: string,
+): string | null {
+  const lower = name.toLowerCase();
+  const group = (muscleGroup || '').toLowerCase();
+
+  if (lower.includes('inclinado') && group.includes('peito')) {
+    return `${BASE}exercises/incline_press.jpg`;
+  }
+  if (lower.includes('desenvolvimento') || (pattern === 'press' && group.includes('ombro'))) {
+    return `${BASE}exercises/overhead_press.jpg`;
+  }
+  if (lower.includes('crucifixo') || lower.includes('crossover') || (pattern === 'fly' && group.includes('peito'))) {
+    return `${BASE}exercises/fly.jpg`;
+  }
+  if (pattern === 'incline_press') return `${BASE}exercises/incline_press.jpg`;
+  if (pattern === 'press' && group.includes('peito')) return `${BASE}exercises/press.jpg`;
+  if (pattern === 'press') return `${BASE}exercises/press.jpg`;
+  if (pattern === 'pull' && !group.includes('tríceps') && !group.includes('triceps')) {
+    return `${BASE}exercises/pull.jpg`;
+  }
+  if (pattern === 'row') return `${BASE}exercises/row.jpg`;
+  if (pattern === 'shrug') return `${BASE}exercises/shrug.jpg`;
+  if (pattern === 'raise') return `${BASE}exercises/lateral_raise.jpg`;
+  if (pattern === 'curl' && group.includes('bíceps')) return `${BASE}exercises/curl.jpg`;
+  if (pattern === 'curl' && group.includes('biceps')) return `${BASE}exercises/curl.jpg`;
+  return null;
+}
+
 function renderBiomechanicalSvg(pattern: MovementPattern) {
   const bone = '#94a3b8';
   const torso = '#3b485b';
@@ -317,15 +350,31 @@ export function ExerciseVideoPlayer({
   }, [playing]);
 
   const youtubeUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeQuery)}`;
+  const illustrationUrl = resolveExerciseImage(name, pattern, muscleGroup);
 
   return (
     <div className={`video-player ${playing ? '' : 'anim-paused'}`}>
-      {renderBiomechanicalSvg(pattern)}
+      {illustrationUrl ? (
+        <img
+          src={illustrationUrl}
+          alt={`Execução: ${name}`}
+          className="ex-3d-img"
+        />
+      ) : (
+        renderBiomechanicalSvg(pattern)
+      )}
 
       {muscleGroup && (
         <div
           className="video-loop-badge"
-          style={{ left: 12, right: 'auto', borderColor: 'rgba(163, 230, 53, 0.45)', color: '#a3e635' }}
+          style={{
+            left: 12,
+            right: 'auto',
+            borderColor: illustrationUrl
+              ? 'rgba(255, 90, 54, 0.55)'
+              : 'rgba(163, 230, 53, 0.45)',
+            color: illustrationUrl ? '#ff7a5c' : '#a3e635',
+          }}
         >
           Alvo: {muscleGroup}
         </div>

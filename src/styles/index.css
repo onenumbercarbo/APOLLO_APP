@@ -919,12 +919,25 @@ a {
   position: relative;
   border-radius: 14px;
   overflow: hidden;
-  background: #0d1219;
+  background: #0f141b;
   border: 1px solid var(--border);
   aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+@keyframes apollo-kenburns {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.ex-3d-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  animation: apollo-kenburns 8s ease-in-out infinite;
 }
 
 [data-theme='light'] .video-player {
