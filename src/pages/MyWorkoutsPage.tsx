@@ -130,6 +130,7 @@ export function MyWorkoutsPage({ plan, onStartWorkout }: MyWorkoutsPageProps) {
               name={previewEx.name}
               pattern={catalogPreview?.movementPattern ?? 'press'}
               youtubeQuery={catalogPreview?.youtubeQuery ?? `${previewEx.name} execucao correta short`}
+              muscleGroup={previewEx.muscleGroup}
             />
 
             <div style={{ marginTop: 16 }}>

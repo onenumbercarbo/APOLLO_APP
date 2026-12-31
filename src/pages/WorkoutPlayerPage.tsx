@@ -231,6 +231,7 @@ export function WorkoutPlayerPage({
               name={activeEx.name}
               pattern={catalogItem?.movementPattern ?? 'press'}
               youtubeQuery={catalogItem?.youtubeQuery ?? `${activeEx.name} execucao correta short`}
+              muscleGroup={activeEx.muscleGroup}
             />
           </div>
 
