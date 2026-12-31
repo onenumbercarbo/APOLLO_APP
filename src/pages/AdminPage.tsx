@@ -10,6 +10,7 @@ import {
   KeyRound,
   Loader2,
   Moon,
+  Pencil,
   RotateCcw,
   Shield,
   ShieldCheck,
@@ -20,6 +21,7 @@ import {
   User,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import {
   loadStateFromAppsScript,
@@ -27,7 +29,13 @@ import {
   saveStateToAppsScript,
 } from '../services/appsScriptService';
 import { GEMINI_MODELS, testGeminiConnection } from '../services/geminiService';
-import type { AdminSettings, ApolloState, ThemeMode, UserRole } from '../types/apollo';
+import type {
+  AdminSettings,
+  ApolloState,
+  AppUserAccount,
+  ThemeMode,
+  UserRole,
+} from '../types/apollo';
 
 interface AdminPageProps {
   state: ApolloState;
@@ -43,7 +51,13 @@ interface AdminPageProps {
   }) => { ok: boolean; error?: string };
   onToggleUserActive: (userId: string) => { ok: boolean; error?: string };
   onDeleteUser: (userId: string) => { ok: boolean; error?: string };
-  onUpdateUserPassword: (userId: string, newPassword: string) => { ok: boolean; error?: string };
+  onUpdateUser: (input: {
+    userId: string;
+    name: string;
+    username: string;
+    password?: string;
+    role: UserRole;
+  }) => { ok: boolean; error?: string };
   onExport: () => string;
   onImport: (json: string) => boolean;
   onReplaceSyncedState: (remote: Partial<ApolloState>) => void;
@@ -60,7 +74,7 @@ export function AdminPage({
   onAddUser,
   onToggleUserActive,
   onDeleteUser,
-  onUpdateUserPassword,
+  onUpdateUser,
   onExport,
   onImport,
   onReplaceSyncedState,
@@ -81,7 +95,43 @@ export function AdminPage({
   const [newRole, setNewRole] = useState<UserRole>('user');
   const [userError, setUserError] = useState<string | null>(null);
 
+  const [editingUser, setEditingUser] = useState<AppUserAccount | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editUsername, setEditUsername] = useState('');
+  const [editPassword, setEditPassword] = useState('');
+  const [editRole, setEditRole] = useState<UserRole>('user');
+  const [showEditPass, setShowEditPass] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const openEditUser = (u: AppUserAccount) => {
+    setEditingUser(u);
+    setEditName(u.name);
+    setEditUsername(u.username);
+    setEditPassword('');
+    setEditRole(u.role);
+    setShowEditPass(false);
+    setEditError(null);
+  };
+
+  const handleSaveEditUser = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    const res = onUpdateUser({
+      userId: editingUser.id,
+      name: editName,
+      username: editUsername,
+      password: editPassword,
+      role: editRole,
+    });
+    if (!res.ok) {
+      setEditError(res.error || 'Erro ao atualizar usuário.');
+      return;
+    }
+    onToast(`Cadastro de ${editName.trim()} atualizado!`);
+    setEditingUser(null);
+  };
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -317,14 +367,10 @@ export function AdminPage({
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => {
-                      const nextPwd = window.prompt(`Nova senha para ${u.name} (mín. 4 caracteres):`);
-                      if (nextPwd === null) return;
-                      const r = onUpdateUserPassword(u.id, nextPwd);
-                      onToast(r.ok ? `Senha de ${u.name} atualizada!` : r.error || 'Erro ao atualizar senha.');
-                    }}
+                    onClick={() => openEditUser(u)}
                   >
-                    Alterar senha
+                    <Pencil size={13} />
+                    Editar
                   </button>
                   {!isCurrent && (
                     <>
@@ -667,6 +713,130 @@ export function AdminPage({
           </div>
         </div>
       </div>
+
+      {editingUser && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-user-modal-title"
+          onClick={() => setEditingUser(null)}
+        >
+          <form
+            className="modal-card"
+            onSubmit={handleSaveEditUser}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div>
+                <h2 id="edit-user-modal-title" className="modal-title">
+                  Editar Cadastro
+                </h2>
+                <p className="card-subtitle">
+                  Altere o nome, usuário de login, senha ou perfil de {editingUser.name}.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setEditingUser(null)}
+                aria-label="Fechar"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="form-stack">
+              <div className="form-group">
+                <label htmlFor="edit-user-name" className="form-label">Nome</label>
+                <input
+                  id="edit-user-name"
+                  type="text"
+                  className="input"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="edit-user-login" className="form-label">Usuário (login)</label>
+                <input
+                  id="edit-user-login"
+                  type="text"
+                  className="input"
+                  autoComplete="off"
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="edit-user-password" className="form-label">
+                  Nova senha (opcional)
+                </label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    id="edit-user-password"
+                    type={showEditPass ? 'text' : 'password'}
+                    className="input"
+                    autoComplete="new-password"
+                    placeholder="Deixe em branco para manter a senha atual"
+                    value={editPassword}
+                    onChange={(e) => setEditPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowEditPass((s) => !s)}
+                    aria-label={showEditPass ? 'Ocultar senha' : 'Mostrar senha'}
+                  >
+                    {showEditPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+                <span className="input-prev">Mínimo de 4 caracteres ao definir uma nova senha.</span>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="edit-user-role" className="form-label">Perfil de acesso</label>
+                <select
+                  id="edit-user-role"
+                  className="select"
+                  value={editRole}
+                  disabled={editingUser.id === currentUserId}
+                  onChange={(e) => setEditRole(e.target.value as UserRole)}
+                >
+                  <option value="user">Usuário (sem Admin)</option>
+                  <option value="admin">Admin</option>
+                </select>
+                {editingUser.id === currentUserId && (
+                  <span className="input-prev">Você não pode remover seu próprio acesso Admin.</span>
+                )}
+              </div>
+
+              {editError && (
+                <div className="alert alert-danger">
+                  <span>{editError}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditingUser(null)}
+              >
+                Cancelar
+              </button>
+              <button type="submit" className="btn btn-primary">
+                Salvar alterações
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

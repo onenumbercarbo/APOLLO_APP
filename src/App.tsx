@@ -31,7 +31,7 @@ export default function App() {
     addUser,
     toggleUserActive,
     deleteUser,
-    updateUserPassword,
+    updateUser,
     exportData,
     importData,
     replaceSyncedState,
@@ -186,7 +186,7 @@ export default function App() {
             onAddUser={addUser}
             onToggleUserActive={toggleUserActive}
             onDeleteUser={deleteUser}
-            onUpdateUserPassword={updateUserPassword}
+            onUpdateUser={updateUser}
             onExport={exportData}
             onImport={importData}
             onReplaceSyncedState={replaceSyncedState}

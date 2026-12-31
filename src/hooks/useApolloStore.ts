@@ -381,6 +381,84 @@ export function useApolloStore() {
     return { ok: true };
   };
 
+  const updateUser = (input: {
+    userId: string;
+    name: string;
+    username: string;
+    password?: string;
+    role: UserRole;
+  }): { ok: boolean; error?: string } => {
+    const target = state.users.find((u) => u.id === input.userId);
+    if (!target) return { ok: false, error: 'Usuário não encontrado.' };
+
+    const name = input.name.trim();
+    const username = input.username.trim().toLowerCase().replace(/\s+/g, '');
+    if (!name || !username) {
+      return { ok: false, error: 'Informe nome e usuário (login).' };
+    }
+
+    if (
+      state.users.some(
+        (u) => u.id !== input.userId && u.username.toLowerCase() === username,
+      )
+    ) {
+      return { ok: false, error: 'Já existe outro usuário com este login.' };
+    }
+
+    const nextPwdRaw = (input.password ?? '').trim();
+    if (nextPwdRaw && nextPwdRaw.length < 4) {
+      return { ok: false, error: 'A nova senha deve ter pelo menos 4 caracteres.' };
+    }
+
+    const adminCount = state.users.filter((u) => u.role === 'admin').length;
+    if (target.role === 'admin' && input.role !== 'admin' && adminCount <= 1) {
+      return { ok: false, error: 'O app precisa ter pelo menos 1 administrador.' };
+    }
+    if (target.id === state.currentUserId && input.role !== 'admin') {
+      return { ok: false, error: 'Você não pode remover seu próprio acesso Admin.' };
+    }
+
+    setState((prev) => {
+      const nextUsers = prev.users.map((u) =>
+        u.id === input.userId
+          ? {
+              ...u,
+              name,
+              username,
+              role: input.role,
+              password: nextPwdRaw ? nextPwdRaw : u.password,
+            }
+          : u,
+      );
+
+      const existingSpace = prev.userDataById[input.userId];
+      const nextUserData = existingSpace
+        ? {
+            ...prev.userDataById,
+            [input.userId]: {
+              ...existingSpace,
+              profile: {
+                ...existingSpace.profile,
+                name,
+              },
+            },
+          }
+        : prev.userDataById;
+
+      return {
+        ...prev,
+        users: nextUsers,
+        userDataById: nextUserData,
+        profile:
+          prev.currentUserId === input.userId
+            ? { ...prev.profile, name }
+            : prev.profile,
+      };
+    });
+
+    return { ok: true };
+  };
+
   const logoutUser = () => {
     clearLastActive();
     setState((prev) => ({ ...prev, currentUserId: null }));
@@ -568,6 +646,7 @@ export function useApolloStore() {
     addUser,
     toggleUserActive,
     deleteUser,
+    updateUser,
     updateUserPassword,
     exportData,
     importData,
