@@ -1437,6 +1437,45 @@ a {
 }
 
 /* Responsive */
+.card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tab-bar {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.alert {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.footer-action-group {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.generator-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+html,
+body,
+#root {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 @media (max-width: 1120px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1445,13 +1484,14 @@ a {
   .two-col-grid,
   .player-grid,
   .admin-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 860px) {
   .app-shell {
     flex-direction: column;
+    overflow-x: hidden;
   }
   .sidebar {
     display: none;
@@ -1461,9 +1501,24 @@ a {
   }
   .mobile-nav {
     display: flex;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .mobile-nav-item {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 2px;
+    font-size: 0.65rem;
+    white-space: nowrap;
   }
   .main-content {
-    padding: 18px 16px 88px;
+    padding: 16px 14px 88px;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 14px;
   }
   .kpi-grid {
     gap: 12px;
@@ -1479,9 +1534,52 @@ a {
   }
 }
 
+@media (max-width: 640px) {
+  .exercise-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .exercise-item-main {
+    width: 100%;
+  }
+  .exercise-item-tags {
+    width: 100%;
+    justify-content: flex-start;
+    padding-left: 42px;
+  }
+  .generator-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .footer-action-group {
+    width: 100%;
+    flex-direction: column;
+  }
+  .footer-action-group .btn {
+    width: 100%;
+  }
+  .header-actions {
+    width: 100%;
+  }
+  .page-header .tag {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
 @media (max-width: 520px) {
   .form-row-3 {
     grid-template-columns: 1fr;
+  }
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+  .goal-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .goal-card {
+    padding: 9px 10px;
+    font-size: 0.8rem;
   }
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1490,3 +1588,4 @@ a {
     display: none;
   }
 }
+

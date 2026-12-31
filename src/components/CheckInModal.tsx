@@ -120,7 +120,7 @@ export function CheckInModal({
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '0.86rem', fontWeight: 500 }}>
             <Sparkles size={16} style={{ color: 'var(--accent)' }} />
-            Usar estes dados para recalibrar meu treino com IA
+            Usar estes dados para recalibrar meu treino no Gerador
           </span>
           <span className={`switch-track ${recalibrate ? 'on' : ''}`}>
             <span className="switch-thumb" style={{ display: 'block' }} />

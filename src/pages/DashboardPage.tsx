@@ -89,7 +89,7 @@ export function DashboardPage({
             Check-in
           </button>
           <button type="button" className="btn btn-primary" onClick={onGoToGenerator}>
-            Recriar com IA
+            Gerar Novo Treino
           </button>
         </div>
       </div>

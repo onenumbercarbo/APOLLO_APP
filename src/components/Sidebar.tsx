@@ -22,7 +22,7 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: typeof LayoutDashboard; badge?: string }[] = [
   { id: 'dashboard', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
-  { id: 'generator', label: 'Criar Treino IA', shortLabel: 'IA', icon: Sparkles, badge: 'IA' },
+  { id: 'generator', label: 'Gerador de Treino', shortLabel: 'Gerador', icon: Sparkles },
   { id: 'workouts', label: 'Meus Treinos', shortLabel: 'Treinos', icon: Dumbbell },
   { id: 'player', label: 'Executar Treino', shortLabel: 'Treinar', icon: Play },
   { id: 'evolution', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
@@ -73,7 +73,7 @@ export function Sidebar({
           </div>
           <div>
             <div className="brand-name">Apollo</div>
-            <div className="brand-sub">Treino com IA</div>
+            <div className="brand-sub">Treino Inteligente</div>
           </div>
         </div>
 

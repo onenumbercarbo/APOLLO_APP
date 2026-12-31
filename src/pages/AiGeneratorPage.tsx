@@ -302,7 +302,7 @@ export function AiGeneratorPage({
               disabled={loading}
             >
               {loading ? <Loader2 size={18} className="spin" /> : <Sparkles size={18} />}
-              {loading ? 'Elaborando treino...' : hasAiBackend ? 'Gerar Treino com IA' : 'Gerar Treino (Modo Demo)'}
+              {loading ? 'Elaborando treino...' : hasAiBackend ? 'Gerar Treino' : 'Gerar Treino (Modo Demo)'}
             </button>
           </div>
         </div>
@@ -317,7 +317,7 @@ export function AiGeneratorPage({
             </div>
             <span className="tag tag-accent">
               <Sparkles size={12} />
-              IA
+              Plano
             </span>
           </div>
 
@@ -346,7 +346,7 @@ export function AiGeneratorPage({
                   <div key={`${activeDay.id}-${ex.exerciseId}-${idx}`} className="exercise-item">
                     <div className="exercise-item-main">
                       <span className="exercise-index">{idx + 1}</span>
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <div className="exercise-item-title">{ex.name}</div>
                         <div className="exercise-item-sub tabular">
                           {ex.targetSets} séries × {ex.targetReps} reps
@@ -365,22 +365,11 @@ export function AiGeneratorPage({
                 ))}
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  marginTop: 20,
-                  paddingTop: 16,
-                  borderTop: '1px solid var(--border)',
-                  flexWrap: 'wrap',
-                }}
-              >
+              <div className="generator-footer">
                 <span className="card-subtitle tabular">
                   {activeDay.exercises.length} exercícios • Estimativa: {activeDay.estimatedMinutes} min
                 </span>
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div className="footer-action-group">
                   <button type="button" className="btn btn-secondary" onClick={handleSave}>
                     {savedFlag ? <Check size={16} /> : null}
                     {savedFlag ? 'Plano Salvo!' : 'Salvar Plano Ativo'}
