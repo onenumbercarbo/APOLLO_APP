@@ -43,6 +43,7 @@ interface AdminPageProps {
   }) => { ok: boolean; error?: string };
   onToggleUserActive: (userId: string) => { ok: boolean; error?: string };
   onDeleteUser: (userId: string) => { ok: boolean; error?: string };
+  onUpdateUserPassword: (userId: string, newPassword: string) => { ok: boolean; error?: string };
   onExport: () => string;
   onImport: (json: string) => boolean;
   onReplaceSyncedState: (remote: Partial<ApolloState>) => void;
@@ -59,6 +60,7 @@ export function AdminPage({
   onAddUser,
   onToggleUserActive,
   onDeleteUser,
+  onUpdateUserPassword,
   onExport,
   onImport,
   onReplaceSyncedState,
@@ -312,6 +314,18 @@ export function AdminPage({
                   <span className={`tag ${u.role === 'admin' ? 'tag-accent' : ''}`}>
                     {u.role === 'admin' ? 'Admin' : 'Usuário'}
                   </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      const nextPwd = window.prompt(`Nova senha para ${u.name} (mín. 4 caracteres):`);
+                      if (nextPwd === null) return;
+                      const r = onUpdateUserPassword(u.id, nextPwd);
+                      onToast(r.ok ? `Senha de ${u.name} atualizada!` : r.error || 'Erro ao atualizar senha.');
+                    }}
+                  >
+                    Alterar senha
+                  </button>
                   {!isCurrent && (
                     <>
                       <button

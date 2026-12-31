@@ -430,12 +430,12 @@ export const INITIAL_STATE: ApolloState = {
       username: 'admin',
       name: 'Lucas Silva',
       role: 'admin',
-      password: '',
+      password: 'apollo2026',
       createdAt: new Date(Date.now() - 30 * 86400000).toISOString(),
       active: true,
     },
   ],
-  currentUserId: 'user-admin',
+  currentUserId: null,
   userDataById: {
     'user-admin': {
       profile: {

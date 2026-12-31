@@ -31,6 +31,7 @@ export default function App() {
     addUser,
     toggleUserActive,
     deleteUser,
+    updateUserPassword,
     exportData,
     importData,
     replaceSyncedState,
@@ -53,11 +54,10 @@ export default function App() {
   if (!currentUser) {
     return (
       <LoginPage
-        users={state.users}
         theme={state.admin.theme}
         onToggleTheme={toggleTheme}
-        onLogin={(userId, password) => {
-          const res = loginUser(userId, password);
+        onLogin={(username, password) => {
+          const res = loginUser(username, password);
           if (res.ok) {
             setActiveTab('dashboard');
           }
@@ -186,6 +186,7 @@ export default function App() {
             onAddUser={addUser}
             onToggleUserActive={toggleUserActive}
             onDeleteUser={deleteUser}
+            onUpdateUserPassword={updateUserPassword}
             onExport={exportData}
             onImport={importData}
             onReplaceSyncedState={replaceSyncedState}

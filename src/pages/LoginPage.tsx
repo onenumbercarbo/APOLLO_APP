@@ -1,35 +1,30 @@
 import { useState } from 'react';
-import { Lock, Moon, Shield, Sun, User } from 'lucide-react';
-import type { AppUserAccount, ThemeMode } from '../types/apollo';
+import { Eye, EyeOff, Lock, Moon, Sun, User } from 'lucide-react';
+import type { ThemeMode } from '../types/apollo';
 
 const APOLLO_LOGO = `${import.meta.env.BASE_URL}apollo-logo.png`;
 
 interface LoginPageProps {
-  users: AppUserAccount[];
   theme: ThemeMode;
   onToggleTheme: () => void;
-  onLogin: (userId: string, password: string) => { ok: boolean; error?: string };
+  onLogin: (username: string, password: string) => { ok: boolean; error?: string };
 }
 
 export function LoginPage({
-  users,
   theme,
   onToggleTheme,
   onLogin,
 }: LoginPageProps) {
-  const activeUsers = users.filter((u) => u.active);
-  const [selectedId, setSelectedId] = useState<string>(activeUsers[0]?.id ?? '');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const selectedUser = activeUsers.find((u) => u.id === selectedId) ?? activeUsers[0];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedUser) return;
-    const res = onLogin(selectedUser.id, password);
+    const res = onLogin(username, password);
     if (!res.ok) {
-      setError(res.error || 'Não foi possível entrar.');
+      setError(res.error || 'Usuário ou senha inválidos.');
     } else {
       setError(null);
       setPassword('');
@@ -46,7 +41,7 @@ export function LoginPage({
         background: 'var(--bg-app)',
       }}
     >
-      <div className="card" style={{ width: '100%', maxWidth: 440, padding: 28, position: 'relative' }}>
+      <div className="card" style={{ width: '100%', maxWidth: 420, padding: 28, position: 'relative' }}>
         <button
           type="button"
           className="btn btn-secondary btn-sm"
@@ -72,66 +67,49 @@ export function LoginPage({
             <img
               src={APOLLO_LOGO}
               alt="Apollo"
-              style={{ width: 140, height: 140, objectFit: 'contain' }}
+              style={{ width: 132, height: 132, objectFit: 'contain' }}
             />
           </div>
         </div>
 
-        <h1 className="page-title" style={{ fontSize: '1.35rem', marginBottom: 4 }}>
-          Entrar no Apollo
+        <h1 className="page-title" style={{ fontSize: '1.35rem', marginBottom: 4, textAlign: 'center' }}>
+          Acesso ao Apollo
         </h1>
-        <p className="page-subtitle" style={{ marginBottom: 20 }}>
-          Escolha seu usuário para acessar seus treinos e evolução.
+        <p className="page-subtitle" style={{ marginBottom: 22, textAlign: 'center' }}>
+          Informe seu usuário e senha para entrar.
         </p>
 
         <form onSubmit={handleSubmit} className="form-stack">
-          <div className="model-option-list">
-            {activeUsers.map((u) => {
-              const isSelected = selectedUser?.id === u.id;
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  className={`model-option ${isSelected ? 'active' : ''}`}
-                  onClick={() => {
-                    setSelectedId(u.id);
-                    setPassword('');
-                    setError(null);
-                  }}
-                >
-                  <div className="model-option-top" style={{ marginBottom: 0 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span
-                        className="user-avatar"
-                        style={{ width: 32, height: 32, fontSize: '0.8rem' }}
-                      >
-                        {u.role === 'admin' ? <Shield size={15} /> : <User size={15} />}
-                      </span>
-                      <span style={{ textAlign: 'left' }}>
-                        <div className="model-option-name">{u.name}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          @{u.username}
-                        </div>
-                      </span>
-                    </span>
-                    <span className={`tag ${u.role === 'admin' ? 'tag-accent' : ''}`}>
-                      {u.role === 'admin' ? 'Admin' : 'Usuário'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="form-group">
+            <label htmlFor="login-username" className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <User size={13} />
+              Usuário
+            </label>
+            <input
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              className="input"
+              placeholder="Digite seu usuário"
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setError(null);
+              }}
+              required
+            />
           </div>
 
-          {selectedUser?.password && (
-            <div className="form-group">
-              <label htmlFor="login-password" className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Lock size={13} />
-                Senha de {selectedUser.name}
-              </label>
+          <div className="form-group">
+            <label htmlFor="login-password" className="form-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Lock size={13} />
+              Senha
+            </label>
+            <div style={{ display: 'flex', gap: 8 }}>
               <input
                 id="login-password"
-                type="password"
+                type={showPass ? 'text' : 'password'}
+                autoComplete="current-password"
                 className="input"
                 placeholder="Digite sua senha"
                 value={password}
@@ -139,9 +117,18 @@ export function LoginPage({
                   setPassword(e.target.value);
                   setError(null);
                 }}
+                required
               />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowPass((s) => !s)}
+                aria-label={showPass ? 'Ocultar senha' : 'Mostrar senha'}
+              >
+                {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
-          )}
+          </div>
 
           {error && (
             <div className="alert alert-danger">
@@ -150,7 +137,7 @@ export function LoginPage({
           )}
 
           <button type="submit" className="btn btn-primary btn-lg btn-full">
-            Entrar como {selectedUser?.name?.split(' ')[0] ?? 'Usuário'}
+            Entrar
           </button>
         </form>
       </div>

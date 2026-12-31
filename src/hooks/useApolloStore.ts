@@ -26,17 +26,24 @@ function extractSpace(s: Partial<ApolloState>): UserDataSpace {
   };
 }
 
-function normalizeState(parsed: Partial<ApolloState>): ApolloState {
+function normalizeState(
+  parsed: Partial<ApolloState>,
+  forceLogout = false,
+): ApolloState {
   const users: AppUserAccount[] =
     Array.isArray(parsed.users) && parsed.users.length > 0
-      ? parsed.users
+      ? parsed.users.map((u) =>
+          u.role === 'admin' && !u.password
+            ? { ...u, password: 'apollo2026' }
+            : u,
+        )
       : [
           {
             id: 'user-admin',
             username: 'admin',
             name: parsed.profile?.name || 'Administrador',
             role: 'admin',
-            password: '',
+            password: 'apollo2026',
             createdAt: new Date().toISOString(),
             active: true,
           },
@@ -67,12 +74,13 @@ function normalizeState(parsed: Partial<ApolloState>): ApolloState {
     }
   });
 
-  const validCurrentId =
-    parsed.currentUserId === null
+  const validCurrentId = forceLogout
+    ? null
+    : parsed.currentUserId === null
       ? null
       : users.some((u) => u.id === parsed.currentUserId && u.active)
         ? (parsed.currentUserId as string)
-        : fallbackAdmin.id;
+        : null;
 
   const activeSpace = validCurrentId
     ? userDataById[validCurrentId]
@@ -93,7 +101,7 @@ function loadState(): ApolloState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
-    return normalizeState(JSON.parse(raw) as Partial<ApolloState>);
+    return normalizeState(JSON.parse(raw) as Partial<ApolloState>, true);
   } catch {
     return INITIAL_STATE;
   }
@@ -226,12 +234,15 @@ export function useApolloStore() {
   };
 
   // Multi-user management
-  const loginUser = (userId: string, password: string): { ok: boolean; error?: string } => {
-    const found = state.users.find((u) => u.id === userId);
-    if (!found) return { ok: false, error: 'Usuário não encontrado.' };
+  const loginUser = (username: string, password: string): { ok: boolean; error?: string } => {
+    const clean = username.trim().toLowerCase();
+    const found = state.users.find(
+      (u) => u.username.toLowerCase() === clean || u.id === username,
+    );
+    if (!found) return { ok: false, error: 'Usuário ou senha inválidos.' };
     if (!found.active) return { ok: false, error: 'Este usuário está desativado.' };
     if (found.password && found.password !== password) {
-      return { ok: false, error: 'Senha incorreta.' };
+      return { ok: false, error: 'Usuário ou senha inválidos.' };
     }
     setState((prev) => {
       const space = prev.userDataById[found.id] ?? {
@@ -252,6 +263,23 @@ export function useApolloStore() {
         },
       };
     });
+    return { ok: true };
+  };
+
+  const updateUserPassword = (
+    userId: string,
+    newPassword: string,
+  ): { ok: boolean; error?: string } => {
+    const clean = newPassword.trim();
+    if (clean.length < 4) {
+      return { ok: false, error: 'A senha deve ter pelo menos 4 caracteres.' };
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.id === userId ? { ...u, password: clean } : u,
+      ),
+    }));
     return { ok: true };
   };
 
@@ -441,6 +469,7 @@ export function useApolloStore() {
     addUser,
     toggleUserActive,
     deleteUser,
+    updateUserPassword,
     exportData,
     importData,
     replaceSyncedState,
