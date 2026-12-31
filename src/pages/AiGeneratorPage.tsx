@@ -393,16 +393,37 @@ export function AiGeneratorPage({
             </div>
 
             <div className="form-group">
-              <span className="form-label">Objetivo</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span className="form-label">Objetivos (selecione um ou mais)</span>
+                <span className="tag tabular">
+                  {(profile.goals && profile.goals.length > 0 ? profile.goals : [profile.goal]).length} selecionado(s)
+                </span>
+              </div>
               <div className="goal-grid">
                 {GOAL_OPTIONS.map((goal) => {
                   const Icon = goal.icon;
+                  const currentGoals: UserGoal[] =
+                    profile.goals && profile.goals.length > 0 ? profile.goals : [profile.goal];
+                  const isActive = currentGoals.includes(goal.id);
+
+                  const toggleGoal = () => {
+                    let next: UserGoal[];
+                    if (isActive) {
+                      if (currentGoals.length <= 1) return; // mantém pelo menos 1
+                      next = currentGoals.filter((g) => g !== goal.id);
+                    } else {
+                      next = [...currentGoals, goal.id];
+                    }
+                    onUpdateProfile({ goal: next[0], goals: next });
+                  };
+
                   return (
                     <button
                       key={goal.id}
                       type="button"
-                      className={`goal-card ${profile.goal === goal.id ? 'active' : ''}`}
-                      onClick={() => onUpdateProfile({ goal: goal.id })}
+                      className={`goal-card ${isActive ? 'active' : ''}`}
+                      onClick={toggleGoal}
+                      aria-pressed={isActive}
                     >
                       <Icon size={16} />
                       <span>{goal.label}</span>
@@ -421,12 +442,26 @@ export function AiGeneratorPage({
                 id="prof-days"
                 type="range"
                 min={2}
-                max={5}
+                max={7}
                 step={1}
                 className="range-input"
                 value={profile.daysPerWeek}
                 onChange={(e) => onUpdateProfile({ daysPerWeek: Number(e.target.value) })}
               />
+              {((profile.level === 'iniciante' && profile.daysPerWeek >= 5) ||
+                (profile.level === 'intermediario' && profile.daysPerWeek >= 6) ||
+                (profile.level === 'avancado' && profile.daysPerWeek === 7)) && (
+                <div className="alert alert-warning" style={{ marginTop: 6, fontSize: '0.78rem' }}>
+                  <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>
+                    {profile.level === 'iniciante'
+                      ? `Para nível iniciante, ${profile.daysPerWeek} dias/semana pode gerar fadiga excessiva. O mais recomendável é treinar de 3 a 4 dias por semana para permitir recuperação muscular adequada.`
+                      : profile.level === 'intermediario'
+                        ? `Para nível intermediário, 4 a 5 dias/semana costumam entregar o melhor resultado. Com ${profile.daysPerWeek} dias, intercale volume leve ou recuperação ativa (cardio leve/mobilidade).`
+                        : 'Mesmo para avançados, treinar 7 dias seguidos sem descanso total reduz a recuperação do sistema nervoso. Recomendamos reservar ao menos 1 dia de descanso ou recuperação ativa.'}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="form-group">

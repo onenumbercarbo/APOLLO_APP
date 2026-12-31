@@ -1476,6 +1476,45 @@ body,
   max-width: 100%;
 }
 
+/* Desktop Single-Screen App Shell */
+@media (min-width: 861px) {
+  html,
+  body,
+  #root {
+    height: 100vh;
+    overflow: hidden;
+  }
+  .app-shell {
+    height: 100vh;
+    overflow: hidden;
+  }
+  .sidebar {
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .main-content {
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 22px 28px 28px;
+    scrollbar-width: thin;
+  }
+}
+
+@media (min-width: 1121px) {
+  .two-col-grid > .card {
+    max-height: calc(100vh - 138px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .admin-grid > .card,
+  .player-grid > div {
+    max-height: calc(100vh - 138px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
 @media (max-width: 1120px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

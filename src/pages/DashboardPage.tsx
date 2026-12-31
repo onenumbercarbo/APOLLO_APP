@@ -268,7 +268,7 @@ export function DashboardPage({
                     {nextDay.code} — {nextDay.title}
                   </h2>
                   <p className="card-subtitle" style={{ textTransform: 'capitalize' }}>
-                    Foco: {profile.goal} • {nextDay.focus}
+                    Foco: {(profile.goals && profile.goals.length > 0 ? profile.goals : [profile.goal]).join(', ')} • {nextDay.focus}
                   </p>
                 </div>
                 <span className="tag">

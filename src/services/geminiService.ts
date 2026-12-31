@@ -106,6 +106,10 @@ export async function generateWorkoutWithGemini(
     resistencia: 'Resistência muscular e condicionamento',
   };
 
+  const selectedGoals =
+    profile.goals && profile.goals.length > 0 ? profile.goals : [profile.goal];
+  const goalsText = selectedGoals.map((g) => goalLabel[g]).join(' + ');
+
   const prompt = `Você é um treinador de musculação especialista em fisiologia do exercício.
 Crie um plano de treino semanal altamente assertivo para o seguinte perfil:
 - Sexo: ${profile.sex}
@@ -114,7 +118,7 @@ Crie um plano de treino semanal altamente assertivo para o seguinte perfil:
 - Peso atual: ${profile.weightKg} kg${profile.bmi !== undefined ? `\n- IMC: ${profile.bmi}` : ''}
 - Gordura (%): ${profile.bodyFatPct}%${profile.fatWeightKg !== undefined ? `\n- Peso da gordura: ${profile.fatWeightKg} kg` : ''}${profile.skeletalMusclePct !== undefined ? `\n- Massa muscular esquelética (%): ${profile.skeletalMusclePct}%` : ''}${profile.skeletalMuscleWeightKg !== undefined ? `\n- Peso da massa muscular esquelética: ${profile.skeletalMuscleWeightKg} kg` : ''}
 - Registro de massa muscular (%): ${profile.musclePct}%${profile.muscleWeightKg !== undefined ? `\n- Peso da massa muscular: ${profile.muscleWeightKg} kg` : ''}${profile.waterPct !== undefined ? `\n- Água corporal (%): ${profile.waterPct}%` : ''}${profile.waterWeightKg !== undefined ? `\n- Peso da água: ${profile.waterWeightKg} kg` : ''}${profile.visceralFat !== undefined ? `\n- Gordura visceral: ${profile.visceralFat}` : ''}
-- Objetivo principal: ${goalLabel[profile.goal]}
+- Objetivos principais: ${goalsText}
 - Dias disponíveis por semana: ${profile.daysPerWeek}
 - Nível de experiência: ${profile.level}
 
@@ -124,8 +128,8 @@ ${JSON.stringify(catalogIds)}
 Retorne EXCLUSIVAMENTE um JSON válido com este formato exato (em português do Brasil):
 {
   "name": "Nome curto do plano",
-  "splitType": "Ex: ABC, ABCD, ABCDE ou Full Body",
-  "rationale": "Justificativa objetiva de 2 frases explicando por que este treino é assertivo para o perfil e objetivo.",
+  "splitType": "Ex: ABC, ABCD, ABCDE ou ABCDEF",
+  "rationale": "Justificativa objetiva de 2 frases explicando por que este treino é assertivo para o perfil e objetivos.",
   "days": [
     {
       "code": "A",
@@ -147,7 +151,7 @@ Retorne EXCLUSIVAMENTE um JSON válido com este formato exato (em português do 
     }
   ]
 }
-Crie exatamente ${Math.min(Math.max(profile.daysPerWeek, 2), 6)} dias de treino, cada um com 4 a 6 exercícios.`;
+Crie exatamente ${Math.min(Math.max(profile.daysPerWeek, 2), 7)} dias de treino (se 6 ou 7 dias, inclua ao menos 1 dia de recuperação ativa/core/mobilidade para evitar overtraining), cada um com 4 a 6 exercícios.`;
 
   const response = await fetch(
     `${GEMINI_ENDPOINT}/${encodeURIComponent(modelId)}:generateContent`,
@@ -315,17 +319,46 @@ export function generateLocalDemoPlan(profile: UserProfile): WorkoutPlan {
         { exerciseId: 'prancha-isometrica', name: 'Prancha Abdominal', muscleGroup: 'Abdômen', targetSets: 3, targetReps: '60s', restSeconds: 45, suggestedWeight: 0 },
       ],
     },
+    {
+      id: `demo-f-${Date.now()}`,
+      code: 'F',
+      title: 'Posterior & Glúteos',
+      focus: 'Ênfase posterior, lombar e core',
+      estimatedMinutes: 45,
+      exercises: [
+        { exerciseId: 'stiff-barra', name: 'Stiff com Barra', muscleGroup: 'Pernas', targetSets: 4, targetReps: '10-12', restSeconds: 90, suggestedWeight: round25(profile.weightKg * 0.72 * factor) },
+        { exerciseId: 'mesa-flexora', name: 'Mesa Flexora', muscleGroup: 'Pernas', targetSets: 3, targetReps: '12-15', restSeconds: 60, suggestedWeight: round25(38 * factor) },
+        { exerciseId: 'panturrilha-pe', name: 'Panturrilha em Pé', muscleGroup: 'Pernas', targetSets: 4, targetReps: '15-20', restSeconds: 45, suggestedWeight: round25(50 * factor) },
+        { exerciseId: 'abdominal-infra-banco', name: 'Abdominal Infra no Banco', muscleGroup: 'Abdômen', targetSets: 3, targetReps: '15', restSeconds: 45, suggestedWeight: 0 },
+      ],
+    },
+    {
+      id: `demo-g-${Date.now()}`,
+      code: 'G',
+      title: 'Recuperação Ativa & Core',
+      focus: 'Volume leve, mobilidade e estabilidade',
+      estimatedMinutes: 35,
+      exercises: [
+        { exerciseId: 'face-pull', name: 'Face Pull na Polia', muscleGroup: 'Ombros', targetSets: 3, targetReps: '15', restSeconds: 45, suggestedWeight: round25(15 * factor) },
+        { exerciseId: 'elevacao-lateral', name: 'Elevação Lateral com Halteres', muscleGroup: 'Ombros', targetSets: 2, targetReps: '15', restSeconds: 45, suggestedWeight: round25(6 * factor) },
+        { exerciseId: 'prancha-isometrica', name: 'Prancha Abdominal', muscleGroup: 'Abdômen', targetSets: 3, targetReps: '45s', restSeconds: 45, suggestedWeight: 0 },
+        { exerciseId: 'abdominal-infra-banco', name: 'Abdominal Infra no Banco', muscleGroup: 'Abdômen', targetSets: 3, targetReps: '12', restSeconds: 45, suggestedWeight: 0 },
+      ],
+    },
   ];
 
-  const count = Math.min(Math.max(profile.daysPerWeek, 2), 5);
+  const count = Math.min(Math.max(profile.daysPerWeek, 2), 7);
   const selectedDays = dayTemplates.slice(0, count);
   const splitName = selectedDays.map((d) => d.code).join('');
+  const goalList =
+    profile.goals && profile.goals.length > 0 ? profile.goals : [profile.goal];
+  const goalsJoined = goalList.join(', ');
 
   return {
     id: `plan-demo-${Date.now()}`,
-    name: `Apollo ${profile.goal.charAt(0).toUpperCase() + profile.goal.slice(1)} • ${splitName}`,
+    name: `Apollo • ${splitName}`,
     createdAt: new Date().toISOString(),
-    rationale: `Plano calculado localmente (Modo Demo) para ${profile.sex}, ${profile.weightKg} kg (${profile.bodyFatPct}% gordura / ${profile.musclePct}% músculo) com foco em ${profile.goal}. Configure sua chave Gemini no menu Admin para geração avançada por IA.`,
+    rationale: `Plano calculado localmente (Modo Demo) para ${profile.sex}, ${profile.weightKg} kg (${profile.bodyFatPct}% gordura / ${profile.musclePct}% músculo) com foco em: ${goalsJoined}.`,
     splitType: splitName,
     modelUsed: 'modo-demo-local',
     days: selectedDays,

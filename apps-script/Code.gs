@@ -253,6 +253,13 @@ function handleGenerateWorkout(profile, requestedModel, catalog) {
     resistencia: 'Resistência muscular e condicionamento',
   };
 
+  var selectedGoals = Array.isArray(profile.goals) && profile.goals.length > 0
+    ? profile.goals
+    : [profile.goal];
+  var goalsText = selectedGoals
+    .map(function (g) { return goalLabels[g] || g; })
+    .join(' + ');
+
   var prompt =
     'Você é um treinador de musculação especialista em fisiologia do exercício.\n' +
     'Crie um plano de treino semanal altamente assertivo para o seguinte perfil:\n' +
@@ -270,14 +277,14 @@ function handleGenerateWorkout(profile, requestedModel, catalog) {
     (profile.waterPct !== undefined ? '- Água (%): ' + profile.waterPct + '%\n' : '') +
     (profile.waterWeightKg !== undefined ? '- Peso da água: ' + profile.waterWeightKg + ' kg\n' : '') +
     (profile.visceralFat !== undefined ? '- Gordura visceral: ' + profile.visceralFat + '\n' : '') +
-    '- Objetivo principal: ' + (goalLabels[profile.goal] || profile.goal) + '\n' +
+    '- Objetivos principais: ' + goalsText + '\n' +
     '- Dias disponíveis por semana: ' + profile.daysPerWeek + '\n' +
     '- Nível de experiência: ' + profile.level + '\n\n' +
     'Use preferencialmente os exercícios deste catálogo (respeitando o campo "id"):\n' +
     JSON.stringify(catalog || []) +
     '\n\nRetorne EXCLUSIVAMENTE um JSON válido (pt-BR) com o formato:\n' +
     '{"name":"...","splitType":"ABCD","rationale":"...","days":[{"code":"A","title":"...","focus":"...","estimatedMinutes":55,"exercises":[{"exerciseId":"...","name":"...","muscleGroup":"...","targetSets":4,"targetReps":"8-10","restSeconds":90,"suggestedWeight":40,"notes":"..."}]}]}\n' +
-    'Crie exatamente ' + Math.min(Math.max(Number(profile.daysPerWeek) || 4, 2), 6) + ' dias de treino, cada um com 4 a 6 exercícios.';
+    'Crie exatamente ' + Math.min(Math.max(Number(profile.daysPerWeek) || 4, 2), 7) + ' dias de treino (se 6 ou 7 dias, inclua ao menos 1 dia de recuperação ativa/core/mobilidade), cada um com 4 a 6 exercícios.';
 
   var url = GEMINI_BASE_URL + encodeURIComponent(modelId) + ':generateContent';
   var res = UrlFetchApp.fetch(url, {

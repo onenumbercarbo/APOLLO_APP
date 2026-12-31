@@ -140,6 +140,7 @@ export interface UserProfile {
   waterWeightKg?: number;
   visceralFat?: number;
   goal: UserGoal;
+  goals?: UserGoal[];
   daysPerWeek: number;
   level: ExperienceLevel;
 }
