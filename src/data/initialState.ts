@@ -416,6 +416,8 @@ export const INITIAL_STATE: ApolloState = {
     selectedModel: 'gemini-helium',
     checkInIntervalDays: 14,
     theme: 'dark',
+    appsScriptUrl: '',
+    appsScriptToken: '',
   },
   activePlan: DEFAULT_PLAN,
   checkIns: INITIAL_CHECK_INS,

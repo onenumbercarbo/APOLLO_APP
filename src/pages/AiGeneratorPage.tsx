@@ -10,6 +10,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import { generateWorkoutViaAppsScript } from '../services/appsScriptService';
 import {
   generateLocalDemoPlan,
   generateWorkoutWithGemini,
@@ -55,23 +56,35 @@ export function AiGeneratorPage({
   const [savedFlag, setSavedFlag] = useState(false);
 
   const activeDay = previewPlan.days[selectedDayIdx] ?? previewPlan.days[0];
+  const hasAppsScript = Boolean(admin.appsScriptUrl.trim());
   const hasKey = Boolean(admin.apiKey.trim());
+  const hasAiBackend = hasAppsScript || hasKey;
 
   const handleGenerate = async () => {
     setError(null);
     setSavedFlag(false);
     setLoading(true);
     try {
-      const nextPlan = hasKey
-        ? await generateWorkoutWithGemini(profile, admin.apiKey, admin.selectedModel)
-        : generateLocalDemoPlan(profile);
+      let nextPlan: WorkoutPlan;
+      if (hasAppsScript) {
+        nextPlan = await generateWorkoutViaAppsScript(
+          admin.appsScriptUrl,
+          admin.appsScriptToken,
+          profile,
+          admin.selectedModel,
+        );
+      } else if (hasKey) {
+        nextPlan = await generateWorkoutWithGemini(profile, admin.apiKey, admin.selectedModel);
+      } else {
+        nextPlan = generateLocalDemoPlan(profile);
+      }
       setPreviewPlan(nextPlan);
       setSelectedDayIdx(0);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Erro inesperado ao gerar treino. Verifique sua chave no Admin.',
+          : 'Erro inesperado ao gerar treino. Verifique sua configuração no Admin.',
       );
     } finally {
       setLoading(false);
@@ -96,23 +109,27 @@ export function AiGeneratorPage({
         <div className="header-actions">
           <button type="button" className="tag tag-indigo" onClick={onOpenAdmin} style={{ cursor: 'pointer' }}>
             <Sparkles size={13} />
-            Modelo: {hasKey ? admin.selectedModel : 'Modo Demo (sem chave)'}
+            {hasAppsScript
+              ? `Apps Script • ${admin.selectedModel}`
+              : hasKey
+                ? `Modelo: ${admin.selectedModel}`
+                : 'Modo Demo (sem chave)'}
           </button>
         </div>
       </div>
 
-      {!hasKey && (
+      {!hasAiBackend && (
         <div className="alert alert-info" style={{ marginBottom: 18 }}>
           <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 1 }} />
           <span>
-            Nenhuma chave Gemini configurada. Ao clicar em <strong>Gerar Treino</strong>, o Apollo
+            Nenhum back-end de IA configurado. Ao clicar em <strong>Gerar Treino</strong>, o Apollo
             usará o <strong>Gerador Local (Modo Demo)</strong>. Para usar a IA real (<code>{admin.selectedModel}</code>),{' '}
             <button
               type="button"
               onClick={onOpenAdmin}
               style={{ textDecoration: 'underline', fontWeight: 600, color: 'var(--teal)' }}
             >
-              configure sua chave no Admin
+              configure o Google Apps Script ou sua chave no Admin
             </button>
             .
           </span>
@@ -285,7 +302,7 @@ export function AiGeneratorPage({
               disabled={loading}
             >
               {loading ? <Loader2 size={18} className="spin" /> : <Sparkles size={18} />}
-              {loading ? 'Elaborando treino...' : hasKey ? 'Gerar Treino com IA' : 'Gerar Treino (Modo Demo)'}
+              {loading ? 'Elaborando treino...' : hasAiBackend ? 'Gerar Treino com IA' : 'Gerar Treino (Modo Demo)'}
             </button>
           </div>
         </div>

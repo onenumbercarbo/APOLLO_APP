@@ -25,6 +25,7 @@ export default function App() {
     getPreviousMaxWeight,
     exportData,
     importData,
+    replaceSyncedState,
     resetDemoData,
     isCheckInDue,
   } = useApolloStore();
@@ -74,9 +75,11 @@ export default function App() {
     state.activePlan.days[0];
 
   const previousCheckIn = state.checkIns[state.checkIns.length - 1];
-  const modelLabel = state.admin.apiKey.trim()
-    ? state.admin.selectedModel
-    : 'Modo Demo';
+  const modelLabel = state.admin.appsScriptUrl.trim()
+    ? `Apps Script • ${state.admin.selectedModel}`
+    : state.admin.apiKey.trim()
+      ? state.admin.selectedModel
+      : 'Modo Demo';
 
   return (
     <div className="app-shell">
@@ -142,11 +145,13 @@ export default function App() {
 
         {activeTab === 'admin' && (
           <AdminPage
+            state={state}
             admin={state.admin}
             onUpdateAdmin={updateAdmin}
             onSetTheme={setTheme}
             onExport={exportData}
             onImport={importData}
+            onReplaceSyncedState={replaceSyncedState}
             onResetDemo={resetDemoData}
             onToast={showToast}
           />

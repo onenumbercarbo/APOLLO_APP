@@ -133,6 +133,8 @@ export interface AdminSettings {
   selectedModel: GeminiModelId;
   checkInIntervalDays: number;
   theme: ThemeMode;
+  appsScriptUrl: string;
+  appsScriptToken: string;
 }
 
 export interface ApolloState {

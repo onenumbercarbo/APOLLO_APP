@@ -129,7 +129,7 @@ export function useApolloStore() {
   const exportData = (): string => {
     const safeClone = {
       ...state,
-      admin: { ...state.admin, apiKey: '' },
+      admin: { ...state.admin, apiKey: '', appsScriptToken: '' },
     };
     return JSON.stringify(safeClone, null, 2);
   };
@@ -145,12 +145,32 @@ export function useApolloStore() {
           ...prev.admin,
           ...parsed.admin,
           apiKey: prev.admin.apiKey,
+          appsScriptUrl: prev.admin.appsScriptUrl,
+          appsScriptToken: prev.admin.appsScriptToken,
         },
       }));
       return true;
     } catch {
       return false;
     }
+  };
+
+  const replaceSyncedState = (remote: Partial<ApolloState>) => {
+    setState((prev) => ({
+      ...prev,
+      ...remote,
+      profile: { ...prev.profile, ...remote.profile },
+      activePlan: remote.activePlan ?? prev.activePlan,
+      checkIns: Array.isArray(remote.checkIns) ? remote.checkIns : prev.checkIns,
+      sessions: Array.isArray(remote.sessions) ? remote.sessions : prev.sessions,
+      admin: {
+        ...prev.admin,
+        ...remote.admin,
+        apiKey: prev.admin.apiKey,
+        appsScriptUrl: prev.admin.appsScriptUrl,
+        appsScriptToken: prev.admin.appsScriptToken,
+      },
+    }));
   };
 
   const resetDemoData = () => {
@@ -160,6 +180,8 @@ export function useApolloStore() {
         ...INITIAL_STATE.admin,
         apiKey: prev.admin.apiKey,
         theme: prev.admin.theme,
+        appsScriptUrl: prev.admin.appsScriptUrl,
+        appsScriptToken: prev.admin.appsScriptToken,
       },
     }));
   };
@@ -191,6 +213,7 @@ export function useApolloStore() {
     getPreviousMaxWeight,
     exportData,
     importData,
+    replaceSyncedState,
     resetDemoData,
     isCheckInDue,
   };
