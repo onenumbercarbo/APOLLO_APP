@@ -1,8 +1,9 @@
 import { Check, Play } from 'lucide-react';
+import { FirstPlanCard } from '../components/FirstPlanCard';
 import { LineChart } from '../components/LineChart';
 import { findExerciseMedia } from '../data/exerciseMedia';
 import type { BodyCheckIn, UserDataSpace, WorkoutDay } from '../types/apollo';
-import { currentWeek, daysAgo, exerciseCount, fmt, sessionsThisWeek, shortDate } from '../utils';
+import { currentWeek, daysAgo, exerciseCount, fmt, needsFirstPlan, sessionsThisWeek, shortDate } from '../utils';
 import { LoadProgress } from './EvolutionPage';
 
 interface TodayPageProps {
@@ -11,6 +12,7 @@ interface TodayPageProps {
   inProgress: boolean;
   onStart: (day: WorkoutDay) => void;
   onCheckIn: () => void;
+  onCreateFirstPlan: () => void;
 }
 
 function dayImage(day: WorkoutDay): string | null {
@@ -21,7 +23,7 @@ function dayImage(day: WorkoutDay): string | null {
   return null;
 }
 
-export function TodayPage({ space, checkInIntervalDays, inProgress, onStart, onCheckIn }: TodayPageProps) {
+export function TodayPage({ space, checkInIntervalDays, inProgress, onStart, onCheckIn, onCreateFirstPlan }: TodayPageProps) {
   const { profile, sessions, checkIns, activePlan, nextDayIndex } = space;
   const day = activePlan.days[nextDayIndex] ?? activePlan.days[0];
   const week = currentWeek(sessions);
@@ -35,18 +37,22 @@ export function TodayPage({ space, checkInIntervalDays, inProgress, onStart, onC
     <div className="page">
       <h1 className="title-xl">Olá, {profile.name.split(' ')[0] || 'atleta'}</h1>
 
-      <section className={`hero ${image ? '' : 'hero-plain'}`}>
-        {image && <img src={image} alt="" />}
-        <div className="hero-text">
-          <p className="hero-kicker">{inProgress ? 'Treino em andamento' : 'Próximo treino'}</p>
-          <h2>{day.title}</h2>
-          <p>{exerciseCount(day.exercises.length)}, cerca de {day.estimatedMinutes} min</p>
-          <button type="button" className="btn btn-primary btn-lg" onClick={() => onStart(day)}>
-            <Play size={20} aria-hidden="true" />
-            {inProgress ? 'Continuar treino' : `Começar treino ${day.code}`}
-          </button>
-        </div>
-      </section>
+      {needsFirstPlan(space) && !inProgress ? (
+        <FirstPlanCard profile={profile} onCreate={onCreateFirstPlan} />
+      ) : (
+        <section className={`hero ${image ? '' : 'hero-plain'}`}>
+          {image && <img src={image} alt="" />}
+          <div className="hero-text">
+            <p className="hero-kicker">{inProgress ? 'Treino em andamento' : 'Próximo treino'}</p>
+            <h2>{day.title}</h2>
+            <p>{exerciseCount(day.exercises.length)}, cerca de {day.estimatedMinutes} min</p>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => onStart(day)}>
+              <Play size={20} aria-hidden="true" />
+              {inProgress ? 'Continuar treino' : `Começar treino ${day.code}`}
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="today-grid">
         {recentLoads && <LoadProgress space={space} className="desktop-only" />}

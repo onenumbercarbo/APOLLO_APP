@@ -13,7 +13,7 @@ import { SummaryPage, type Summary } from './pages/SummaryPage';
 import { TodayPage } from './pages/TodayPage';
 import { WorkoutsPage } from './pages/WorkoutsPage';
 import type { NavTab, WorkoutDay, WorkoutSessionLog } from './types/apollo';
-import { bestWeight } from './utils';
+import { bestWeight, hasBodyData, needsFirstPlan } from './utils';
 
 const draftKeyFor = (userId: string) => `apollo_treino_${userId}`;
 
@@ -97,6 +97,17 @@ export default function App() {
   const todaySpace = pendingIndex === -1 ? space : { ...space, nextDayIndex: pendingIndex };
   const activeTab = tab === 'admin' && !isAdmin ? 'today' : tab;
 
+  const firstPlan = needsFirstPlan(space);
+  /** Primeiro os dados, depois o treino. */
+  const createFirstPlan = () => {
+    if (!hasBodyData(space.profile)) {
+      setCheckIn(true);
+      return;
+    }
+    setTab('workouts');
+    setGenerating(true);
+  };
+
   const exit = async (force = false) => {
     if (!(await store.logout(force))) {
       setUnsavedExit(true);
@@ -134,10 +145,11 @@ export default function App() {
             checkInIntervalDays={store.settings.checkInIntervalDays}
             onStart={setActiveDay}
             onCheckIn={() => setCheckIn(true)}
+            onCreateFirstPlan={createFirstPlan}
           />
         )}
         {activeTab === 'workouts' && (
-          <WorkoutsPage store={store} space={space} generating={generating} onGenerating={setGenerating} onStart={setActiveDay} onToast={showToast} />
+          <WorkoutsPage store={store} space={space} generating={generating} onGenerating={setGenerating} onStart={setActiveDay} onToast={showToast} onCreateFirstPlan={createFirstPlan} />
         )}
         {activeTab === 'evolution' && <EvolutionPage space={space} onCheckIn={() => setCheckIn(true)} />}
         {activeTab === 'account' && (
@@ -148,10 +160,12 @@ export default function App() {
 
       {checkIn && (
         <CheckInDialog
+          profile={space.profile}
+          firstPlan={firstPlan}
           previous={space.checkIns[space.checkIns.length - 1]}
           onClose={() => setCheckIn(false)}
-          onSave={(data, generate) => {
-            store.addCheckIn(data);
+          onSave={(data, personal, generate) => {
+            store.addCheckIn(data, personal);
             setCheckIn(false);
             showToast('Check-in salvo.');
             if (generate) {

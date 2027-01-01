@@ -240,17 +240,17 @@ export const DEFAULT_PLAN: WorkoutPlan = {
   ],
 };
 
-/** Espaço de uma pessoa nova: plano inicial pronto e nenhum histórico inventado. */
+/** Espaço de uma pessoa nova. Medidas em 0 significam "ainda não informado". */
 export function emptySpace(name: string): UserDataSpace {
   return {
     profile: {
       name,
       sex: 'masculino',
-      age: 30,
-      heightCm: 170,
-      weightKg: 70,
-      bodyFatPct: 20,
-      musclePct: 40,
+      age: 0,
+      heightCm: 0,
+      weightKg: 0,
+      bodyFatPct: 0,
+      musclePct: 0,
       goal: 'hipertrofia',
       daysPerWeek: 4,
       level: 'iniciante',

@@ -1,4 +1,5 @@
-import type { UserGoal, WorkoutSessionLog } from './types/apollo';
+import { DEFAULT_PLAN } from './data/initialState';
+import type { UserDataSpace, UserGoal, UserProfile, WorkoutSessionLog } from './types/apollo';
 
 export const GOAL_LABELS: Record<UserGoal, string> = {
   hipertrofia: 'Hipertrofia',
@@ -84,3 +85,24 @@ export function lastWeight(sessions: WorkoutSessionLog[], exerciseId: string): n
   }
   return null;
 }
+
+export const BODY_FIELDS = [
+  { key: 'age', label: 'Idade', min: 12, max: 110 },
+  { key: 'heightCm', label: 'Altura (cm)', min: 100, max: 250 },
+  { key: 'weightKg', label: 'Peso (kg)', min: 20, max: 400 },
+  { key: 'bodyFatPct', label: 'Gordura (%)', min: 1, max: 80 },
+  { key: 'musclePct', label: 'Massa muscular (%)', min: 1, max: 95 },
+] as const;
+
+const filled = (profile: UserProfile, fields: readonly (typeof BODY_FIELDS)[number][]) =>
+  fields.every((f) => profile[f.key] >= f.min && profile[f.key] <= f.max);
+
+/** Idade e altura informadas. O check-in pede as duas enquanto faltarem. */
+export const hasAgeAndHeight = (profile: UserProfile) => filled(profile, BODY_FIELDS.slice(0, 2));
+
+/** Todos os dados do corpo que o treino usa. */
+export const hasBodyData = (profile: UserProfile) => filled(profile, BODY_FIELDS);
+
+/** Ainda no plano de exemplo e sem treinos: o primeiro treino precisa ser gerado com os dados da pessoa. */
+export const needsFirstPlan = (space: UserDataSpace) =>
+  space.activePlan.id === DEFAULT_PLAN.id && !space.sessions.length;

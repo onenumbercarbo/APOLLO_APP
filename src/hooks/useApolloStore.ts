@@ -76,17 +76,28 @@ function readJson<T>(key: string): Partial<T> | null {
   }
 }
 
+/**
+ * Versões anteriores gravavam idade 30 e altura 170 sem perguntar. Com o plano de exemplo e
+ * sem objetivos confirmados, esses valores não vieram da pessoa e precisam ser pedidos.
+ */
+function dropInventedBody(space: UserDataSpace): UserDataSpace {
+  const { profile, activePlan, checkIns } = space;
+  if (profile.age !== 30 || profile.heightCm !== 170 || profile.goals?.length || activePlan.id !== DEFAULT_PLAN.id) return space;
+  const measures = checkIns.length ? {} : { weightKg: 0, bodyFatPct: 0, musclePct: 0 };
+  return { ...space, profile: { ...profile, age: 0, heightCm: 0, ...measures } };
+}
+
 function toSpace(raw: Partial<UserDataSpace> | null | undefined, name: string): UserDataSpace {
   const base = emptySpace(name);
   if (!raw) return base;
-  return {
+  return dropInventedBody({
     profile: { ...base.profile, ...raw.profile, name: raw.profile?.name || name },
     activePlan: raw.activePlan?.days?.length ? raw.activePlan : DEFAULT_PLAN,
     checkIns: Array.isArray(raw.checkIns) ? raw.checkIns : [],
     sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
     lastCheckInPromptDismissedAt: raw.lastCheckInPromptDismissedAt ?? null,
     nextDayIndex: typeof raw.nextDayIndex === 'number' ? raw.nextDayIndex : 0,
-  };
+  });
 }
 
 // Formato gravado pelas versões anteriores, lido uma vez para não perder dados
@@ -451,13 +462,13 @@ export function useApolloStore() {
 
   const savePlan = (plan: WorkoutPlan) => update((s) => ({ ...s, activePlan: plan, nextDayIndex: 0 }));
 
-  const addCheckIn = (input: Omit<BodyCheckIn, 'id' | 'date'>) =>
+  const addCheckIn = (input: Omit<BodyCheckIn, 'id' | 'date'>, personal: Partial<UserProfile> = {}) =>
     update((s) => {
       const { note: _note, ...metrics } = input;
       return {
         ...s,
         checkIns: [...s.checkIns, { ...input, id: `ci-${Date.now()}`, date: new Date().toISOString() }],
-        profile: { ...s.profile, ...metrics },
+        profile: { ...s.profile, ...metrics, ...personal },
       };
     });
 

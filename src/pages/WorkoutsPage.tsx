@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ChevronRight, Loader2, Play, Sparkles } from 'lucide-react';
 import { HowToDialog } from '../components/ExerciseVideoPlayer';
+import { FirstPlanCard } from '../components/FirstPlanCard';
 import { Choice, ErrorText, Field, Segmented } from '../components/ui';
 import type { ApolloStore } from '../hooks/useApolloStore';
 import { generateLocalDemoPlan, generateWorkoutWithGemini } from '../services/geminiService';
-import type { ExperienceLevel, UserDataSpace, UserGoal, UserProfile, WorkoutDay, WorkoutExercise, WorkoutPlan } from '../types/apollo';
-import { exerciseCount, fmt, GOAL_LABELS, parseNum } from '../utils';
+import type { ExperienceLevel, Sex, UserDataSpace, UserGoal, UserProfile, WorkoutDay, WorkoutExercise, WorkoutPlan } from '../types/apollo';
+import { BODY_FIELDS, exerciseCount, fmt, GOAL_LABELS, hasAgeAndHeight, hasBodyData, needsFirstPlan, parseNum } from '../utils';
 
 interface WorkoutsPageProps {
   store: ApolloStore;
@@ -14,15 +15,17 @@ interface WorkoutsPageProps {
   onGenerating: (on: boolean) => void;
   onStart: (day: WorkoutDay) => void;
   onToast: (text: string) => void;
+  onCreateFirstPlan: () => void;
 }
 
-export function WorkoutsPage({ store, space, generating, onGenerating, onStart, onToast }: WorkoutsPageProps) {
+export function WorkoutsPage({ store, space, generating, onGenerating, onStart, onToast, onCreateFirstPlan }: WorkoutsPageProps) {
   const plan = space.activePlan;
   if (generating) {
     return (
       <Generator
         store={store}
         profile={space.profile}
+        firstPlan={needsFirstPlan(space)}
         onCancel={() => onGenerating(false)}
         onSave={(next) => {
           store.savePlan(next);
@@ -30,6 +33,14 @@ export function WorkoutsPage({ store, space, generating, onGenerating, onStart, 
           onToast('Novo treino salvo.');
         }}
       />
+    );
+  }
+  if (needsFirstPlan(space)) {
+    return (
+      <div className="page page-narrow">
+        <h1 className="title-xl">Seus treinos</h1>
+        <FirstPlanCard profile={space.profile} onCreate={onCreateFirstPlan} />
+      </div>
     );
   }
   return (
@@ -98,25 +109,21 @@ const LEVELS: { id: ExperienceLevel; label: string }[] = [
   { id: 'intermediario', label: 'Intermediário' },
   { id: 'avancado', label: 'Avançado' },
 ];
-const BODY_FIELDS = [
-  { key: 'age', label: 'Idade', min: 12, max: 110 },
-  { key: 'heightCm', label: 'Altura (cm)', min: 100, max: 250 },
-  { key: 'weightKg', label: 'Peso (kg)', min: 20, max: 400 },
-  { key: 'bodyFatPct', label: 'Gordura (%)', min: 1, max: 80 },
-  { key: 'musclePct', label: 'Massa muscular (%)', min: 1, max: 95 },
-] as const;
 const TITLES = ['Confira seus dados', 'Qual é o seu objetivo?', 'Tudo pronto?'];
 
-function Generator({ store, profile, onCancel, onSave }: {
+function Generator({ store, profile, firstPlan, onCancel, onSave }: {
   store: ApolloStore;
   profile: UserProfile;
+  firstPlan: boolean;
   onCancel: () => void;
   onSave: (plan: WorkoutPlan) => void;
 }) {
-  const [step, setStep] = useState(0);
+  // No primeiro treino, os dados acabaram de ser preenchidos no check-in
+  const [step, setStep] = useState(firstPlan && hasBodyData(profile) ? 1 : 0);
+  const [sex, setSex] = useState<Sex | ''>(hasAgeAndHeight(profile) ? profile.sex : '');
   const [draft, setDraft] = useState<UserProfile>(profile);
   const [body, setBody] = useState<Record<string, string>>(() =>
-    Object.fromEntries(BODY_FIELDS.map((f) => [f.key, fmt(profile[f.key], 2)])),
+    Object.fromEntries(BODY_FIELDS.map((f) => [f.key, profile[f.key] ? fmt(profile[f.key], 2) : ''])),
   );
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,7 +139,8 @@ function Generator({ store, profile, onCancel, onSave }: {
   const next = () => {
     setError('');
     if (step === 0) {
-      const values: Partial<UserProfile> = {};
+      if (!sex) return setError('Escolha o sexo.');
+      const values: Partial<UserProfile> = { sex };
       for (const f of BODY_FIELDS) {
         const n = parseNum(body[f.key]);
         if (n === undefined || n < f.min || n > f.max) {
@@ -146,13 +154,15 @@ function Generator({ store, profile, onCancel, onSave }: {
   };
 
   const hasAi = Boolean(store.api || store.localApiKey);
-  const generate = async () => {
+  const generate = async (withAi = true) => {
     setBusy(true);
     setError('');
-    store.updateProfile(draft);
+    store.updateProfile({ ...draft, goals });
     try {
       setPlan(
-        store.api
+        !withAi
+          ? generateLocalDemoPlan(draft)
+          : store.api
           ? await store.api.generateWorkout(draft)
           : store.localApiKey
             ? await generateWorkoutWithGemini(draft, store.localApiKey, store.settings.selectedModel)
@@ -195,7 +205,7 @@ function Generator({ store, profile, onCancel, onSave }: {
 
       {step === 0 && (
         <form id="step" className="stack" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
-          <Segmented label="Sexo" value={draft.sex} onChange={(sex) => patch({ sex })} options={[{ id: 'masculino', label: 'Masculino' }, { id: 'feminino', label: 'Feminino' }]} />
+          <Segmented<Sex | ''> label="Sexo" value={sex} onChange={setSex} options={[{ id: 'masculino', label: 'Masculino' }, { id: 'feminino', label: 'Feminino' }]} />
           <div className="grid-2">
             {BODY_FIELDS.map((f) => (
               <Field key={f.key} label={f.label} inputMode="decimal" value={body[f.key]} onChange={(v) => setBody((b) => ({ ...b, [f.key]: v }))} />
@@ -233,6 +243,8 @@ function Generator({ store, profile, onCancel, onSave }: {
             <div><dt>Objetivo</dt><dd>{goals.map((g) => GOAL_LABELS[g]).join(' e ')}</dd></div>
             <div><dt>Dias por semana</dt><dd>{draft.daysPerWeek}</dd></div>
             <div><dt>Experiência</dt><dd>{LEVELS.find((l) => l.id === draft.level)?.label}</dd></div>
+            <div><dt>Idade</dt><dd>{fmt(draft.age)} anos</dd></div>
+            <div><dt>Altura</dt><dd>{fmt(draft.heightCm)} cm</dd></div>
             <div><dt>Peso</dt><dd>{fmt(draft.weightKg)} kg</dd></div>
           </dl>
           <p className="muted">
@@ -245,6 +257,9 @@ function Generator({ store, profile, onCancel, onSave }: {
       )}
 
       <ErrorText>{error}</ErrorText>
+      {step === 2 && error && hasAi && (
+        <button type="button" className="link-btn" disabled={busy} onClick={() => void generate(false)}>Montar sem IA, com regras prontas</button>
+      )}
       <div className="btn-row">
         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => (step ? setStep(step - 1) : onCancel())}>{step ? 'Voltar' : 'Cancelar'}</button>
         {step < 2 ? (
