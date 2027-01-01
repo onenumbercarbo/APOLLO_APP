@@ -2,7 +2,7 @@ import { analyzeBody, describePlan } from '../data/bodyAnalysis';
 import type { UserProfile, WorkoutPlan } from '../types/apollo';
 
 /** Como a pessoa está e por que este treino foi proposto. */
-export function PlanAnalysis({ profile, plan }: { profile: UserProfile; plan: WorkoutPlan }) {
+export function PlanAnalysis({ profile, plan, onEdit }: { profile: UserProfile; plan: WorkoutPlan; onEdit?: () => void }) {
   const body = analyzeBody(profile);
   return (
     <section className="card stack">
@@ -10,6 +10,7 @@ export function PlanAnalysis({ profile, plan }: { profile: UserProfile; plan: Wo
         <div className="stack-sm">
           <h2 className="title-md">Sua condição física</h2>
           {body.lines.map((line) => <p key={line}>{line}</p>)}
+          {onEdit && <button type="button" className="link-btn" onClick={onEdit}>Corrigir altura, peso ou idade</button>}
         </div>
       )}
       <div className="stack-sm">

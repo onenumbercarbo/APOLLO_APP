@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { bmiMismatch } from '../data/bodyAnalysis';
 import type { BodyCheckIn, Sex, UserProfile } from '../types/apollo';
 import { BODY_FIELDS, fmt, hasAgeAndHeight, parseNum } from '../utils';
 import { Dialog, ErrorText, Field, Segmented } from './ui';
@@ -37,6 +38,7 @@ export function CheckInDialog({ profile, firstPlan, previous, onClose, onSave }:
   const [sex, setSex] = useState<Sex | ''>('');
   const [personal, setPersonal] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
+  const [warned, setWarned] = useState('');
   const set = (key: Metric) => (v: string) => setValues((prev) => ({ ...prev, [key]: v }));
 
   const submit = (e: React.FormEvent) => {
@@ -68,6 +70,12 @@ export function CheckInDialog({ profile, firstPlan, previous, onClose, onSave }:
       const n = parseNum(text);
       if (n === undefined || n > 500) return setError(`Confira o campo ${m.label}.`);
       out[m.key] = n;
+    }
+    // Avisa uma vez; salvar de novo sem mudar nada confirma os valores
+    const mismatch = bmiMismatch({ ...profile, bmi: undefined, ...about, ...out });
+    if (mismatch && mismatch !== warned) {
+      setWarned(mismatch);
+      return setError(`${mismatch} Se estiverem certos, salve de novo.`);
     }
     onSave(out as Omit<BodyCheckIn, 'id' | 'date'>, about, generate);
   };

@@ -42,6 +42,14 @@ function bmiText(bmi: number, age: number): string {
 /** IMC com uma casa decimal. */
 export const calcBmi = ({ weightKg, heightCm }: UserProfile) => Math.round((weightKg / (heightCm / 100) ** 2) * 10) / 10;
 
+/** IMC digitado que não bate com o peso e a altura salvos: um dos dois deve estar errado. */
+export function bmiMismatch(profile: UserProfile): string {
+  const { bmi: typed, weightKg, heightCm } = profile;
+  const bmi = calcBmi(profile);
+  if (!typed || Math.abs(typed - bmi) <= 0.5) return '';
+  return `Você informou IMC de ${fmt(typed)}, mas ${fmt(weightKg)} kg e ${fmt(heightCm)} cm resultam em ${fmt(bmi)}. Confira a altura e o peso.`;
+}
+
 export function bodyFatStatus({ age, sex, bodyFatPct }: UserProfile): 'abaixo' | 'dentro' | 'acima' {
   const [low, high] = byAge(age, FAT[sex]);
   return bodyFatPct < low ? 'abaixo' : bodyFatPct < high ? 'dentro' : 'acima';
@@ -58,7 +66,9 @@ export function analyzeBody(profile: UserProfile): BodyAnalysis | null {
     };
   }
 
-  const lines = [`IMC de ${fmt(bmi)}, ${bmiText(bmi, age)}.`];
+  const lines = [`IMC de ${fmt(bmi)}, ${bmiText(bmi, age)}. Calculado com ${fmt(profile.weightKg)} kg e ${fmt(profile.heightCm)} cm.`];
+  const mismatch = bmiMismatch(profile);
+  if (mismatch) lines.push(mismatch);
   const [fatLow, fatHigh] = byAge(age, FAT[sex]);
   const fat = bodyFatStatus(profile);
   lines.push(`Gordura de ${fmt(bodyFatPct)}%, ${fat} da faixa de referência para seu sexo e idade (de ${fatLow}% a menos de ${fatHigh}%).`);

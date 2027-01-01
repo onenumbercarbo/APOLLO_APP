@@ -460,6 +460,18 @@ export function useApolloStore() {
   const updateProfile = (patch: Partial<UserProfile>) =>
     update((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
 
+  /** Corrige dados pessoais. O peso corrigido vale também para o último check-in, de onde ele veio. */
+  const correctProfile = (patch: Partial<UserProfile>) =>
+    update((s) => {
+      const last = s.checkIns.length - 1;
+      const weightKg = patch.weightKg ?? s.profile.weightKg;
+      return {
+        ...s,
+        profile: { ...s.profile, ...patch },
+        checkIns: weightKg === s.profile.weightKg ? s.checkIns : s.checkIns.map((c, i) => (i === last ? { ...c, weightKg } : c)),
+      };
+    });
+
   const savePlan = (plan: WorkoutPlan) => update((s) => ({ ...s, activePlan: plan, nextDayIndex: 0 }));
 
   const addCheckIn = (input: Omit<BodyCheckIn, 'id' | 'date'>, personal: Partial<UserProfile> = {}) =>
@@ -468,7 +480,7 @@ export function useApolloStore() {
       return {
         ...s,
         checkIns: [...s.checkIns, { ...input, id: `ci-${Date.now()}`, date: new Date().toISOString() }],
-        profile: { ...s.profile, ...metrics, ...personal },
+        profile: { ...s.profile, bmi: undefined, ...metrics, ...personal },
       };
     });
 
@@ -586,6 +598,7 @@ export function useApolloStore() {
     setLocalApiKey: (apiKey: string) => setLocal((prev) => ({ ...prev, apiKey })),
     moveLocalToAccount,
     updateProfile,
+    correctProfile,
     savePlan,
     addCheckIn,
     recordSession,

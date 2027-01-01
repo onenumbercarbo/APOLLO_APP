@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Loader2, Play, Sparkles } from 'lucide-react';
 import { HowToDialog } from '../components/ExerciseVideoPlayer';
 import { FirstPlanCard } from '../components/FirstPlanCard';
+import { PersonalDialog } from '../components/PersonalDialog';
 import { PlanAnalysis } from '../components/PlanAnalysis';
 import { Choice, ErrorText, Field, Segmented } from '../components/ui';
 import type { ApolloStore } from '../hooks/useApolloStore';
@@ -21,6 +22,7 @@ interface WorkoutsPageProps {
 
 export function WorkoutsPage({ store, space, generating, onGenerating, onStart, onToast, onCreateFirstPlan }: WorkoutsPageProps) {
   const plan = space.activePlan;
+  const [editing, setEditing] = useState(false);
   if (generating) {
     return (
       <Generator
@@ -57,7 +59,18 @@ export function WorkoutsPage({ store, space, generating, onGenerating, onStart, 
         </button>
       </header>
       <PlanView plan={plan} initialDay={space.nextDayIndex} onStart={onStart} />
-      <PlanAnalysis profile={space.profile} plan={plan} />
+      <PlanAnalysis profile={space.profile} plan={plan} onEdit={() => setEditing(true)} />
+      {editing && (
+        <PersonalDialog
+          profile={space.profile}
+          onClose={() => setEditing(false)}
+          onSave={(patch) => {
+            store.correctProfile(patch);
+            setEditing(false);
+            onToast('Dados corrigidos.');
+          }}
+        />
+      )}
     </div>
   );
 }
