@@ -1,4 +1,5 @@
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
+import { planFromAi } from './planFromAi';
 import type {
   GeminiModelId,
   UserProfile,
@@ -184,42 +185,10 @@ Crie exatamente ${Math.min(Math.max(profile.daysPerWeek, 2), 7)} dias de treino 
   }
 
   const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-  const parsed = JSON.parse(cleaned);
-
-  const days: WorkoutDay[] = (parsed.days || []).map((day: WorkoutDay, idx: number) => ({
-    id: `day-${Date.now()}-${idx}`,
-    code: day.code || String.fromCharCode(65 + idx),
-    title: day.title || `Treino ${String.fromCharCode(65 + idx)}`,
-    focus: day.focus || 'Treino equilibrado',
-    estimatedMinutes: Number(day.estimatedMinutes) || 50,
-    exercises: (day.exercises || []).map((ex) => ({
-      exerciseId: ex.exerciseId || 'supino-reto-barra',
-      name: ex.name,
-      muscleGroup: ex.muscleGroup || 'Geral',
-      targetSets: Number(ex.targetSets) || 3,
-      targetReps: String(ex.targetReps || '10-12'),
-      restSeconds: Number(ex.restSeconds) || 75,
-      suggestedWeight: Number(ex.suggestedWeight) || 0,
-      notes: ex.notes,
-    })),
-  }));
-
-  if (days.length === 0) {
-    throw new Error('Nenhum dia de treino foi retornado pela IA.');
-  }
-
-  return {
-    id: `plan-${Date.now()}`,
-    name: parsed.name || `Plano Apollo • ${parsed.splitType || `${days.length} dias`}`,
-    createdAt: new Date().toISOString(),
-    rationale: parsed.rationale || 'Plano personalizado gerado com Gemini.',
-    splitType: parsed.splitType || `${days.length} dias`,
-    modelUsed: modelId,
-    days,
-  };
+  return planFromAi(JSON.parse(cleaned), modelId);
 }
 
-/** Smart local generator for testing on GitHub Pages without an API key */
+/** Gerador local, usado quando não há servidor nem chave de IA */
 export function generateLocalDemoPlan(profile: UserProfile): WorkoutPlan {
   const factor =
     profile.sex === 'feminino'
@@ -358,7 +327,7 @@ export function generateLocalDemoPlan(profile: UserProfile): WorkoutPlan {
     id: `plan-demo-${Date.now()}`,
     name: `Apollo • ${splitName}`,
     createdAt: new Date().toISOString(),
-    rationale: `Plano calculado localmente (Modo Demo) para ${profile.sex}, ${profile.weightKg} kg (${profile.bodyFatPct}% gordura / ${profile.musclePct}% músculo) com foco em: ${goalsJoined}.`,
+    rationale: `Plano calculado neste aparelho, sem IA, para ${profile.sex}, ${profile.weightKg} kg (${profile.bodyFatPct}% gordura / ${profile.musclePct}% músculo) com foco em: ${goalsJoined}.`,
     splitType: splitName,
     modelUsed: 'modo-demo-local',
     days: selectedDays,

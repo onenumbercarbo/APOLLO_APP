@@ -1,217 +1,150 @@
 import { useMemo, useState } from 'react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { ClipboardCheck } from 'lucide-react';
-import type { ApolloState } from '../types/apollo';
+import { Plus } from 'lucide-react';
+import { LineChart } from '../components/LineChart';
+import { Segmented } from '../components/ui';
+import type { UserDataSpace } from '../types/apollo';
+import { daysAgo, fmt, shortDate } from '../utils';
 
-interface EvolutionPageProps {
-  state: ApolloState;
-  onOpenCheckIn: () => void;
-}
+/** Evolução de carga de um exercício já registrado. Não mostra números sem histórico. */
+export function LoadProgress({ space, className = '' }: { space: UserDataSpace; className?: string }) {
+  const { sessions } = space;
+  const exercises = useMemo(() => {
+    const map = new Map<string, { name: string; count: number }>();
+    for (const s of sessions) {
+      for (const e of s.exercises) map.set(e.exerciseId, { name: e.name, count: (map.get(e.exerciseId)?.count ?? 0) + 1 });
+    }
+    return [...map].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.count - a.count);
+  }, [sessions]);
+  const [selected, setSelected] = useState('');
+  const current = exercises.find((e) => e.id === selected) ?? exercises[0];
 
-export function EvolutionPage({ state, onOpenCheckIn }: EvolutionPageProps) {
-  const { checkIns, sessions, activePlan } = state;
-
-  const allExercises = useMemo(() => {
-    const map = new Map<string, string>();
-    activePlan.days.forEach((d) =>
-      d.exercises.forEach((ex) => map.set(ex.exerciseId, ex.name)),
-    );
-    sessions.forEach((s) =>
-      s.exercises.forEach((ex) => map.set(ex.exerciseId, ex.name)),
-    );
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [activePlan, sessions]);
-
-  const [selectedExId, setSelectedExId] = useState(
-    allExercises[0]?.id ?? 'supino-reto-barra',
-  );
-
-  const bodyData = checkIns.map((ci) => ({
-    date: new Date(ci.date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }),
-    peso: ci.weightKg,
-    gordura: ci.bodyFatPct,
-    musculo: ci.musclePct,
-  }));
-
-  const loadData = sessions
-    .map((s) => {
-      const ex = s.exercises.find((e) => e.exerciseId === selectedExId);
-      if (!ex) return null;
-      return {
-        date: new Date(s.date).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }),
-        carga: ex.maxWeight,
-        volume: ex.totalVolume,
-      };
-    })
-    .filter((x): x is { date: string; carga: number; volume: number } => Boolean(x));
+  if (!current) {
+    return <p className={`card muted ${className}`}>Conclua seu primeiro treino para ver a evolução das cargas.</p>;
+  }
+  const points = sessions.flatMap((s) => {
+    const ex = s.exercises.find((e) => e.exerciseId === current.id);
+    return ex ? [{ date: s.date, label: shortDate(s.date), value: ex.maxWeight }] : [];
+  });
+  const first = points[0];
+  const last = points[points.length - 1];
+  const gain = Number((last.value - first.value).toFixed(1));
 
   return (
-    <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Painel de Evolução</h1>
-          <p className="page-subtitle">
-            Compare sua composição corporal e a progressão de carga ao longo do tempo.
-          </p>
-        </div>
-        <button type="button" className="btn btn-primary" onClick={onOpenCheckIn}>
-          <ClipboardCheck size={16} />
-          Novo Check-in
+    <section className={`card stack-sm ${className}`}>
+      <label className="select-title">
+        <span className="muted small">Carga máxima por treino</span>
+        <select value={current.id} onChange={(e) => setSelected(e.target.value)}>
+          {exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        </select>
+      </label>
+      <p className="big-number">{fmt(last.value)} <small>kg</small></p>
+      <p className={gain > 0 ? 'accent' : 'muted'}>
+        {points.length < 2
+          ? 'Primeiro registro deste exercício'
+          : gain === 0
+            ? `Mesma carga desde ${shortDate(first.date)}`
+            : `${fmt(Math.abs(gain))} kg a ${gain > 0 ? 'mais' : 'menos'} desde ${shortDate(first.date)}`}
+      </p>
+      {points.length > 1 && <LineChart name={current.name} unit="kg" points={points} />}
+    </section>
+  );
+}
+
+export function EvolutionPage({ space, onCheckIn }: { space: UserDataSpace; onCheckIn: () => void }) {
+  const [tab, setTab] = useState<'loads' | 'body'>('loads');
+  const [showAll, setShowAll] = useState(false);
+  const { sessions, checkIns } = space;
+  const recent = [...sessions].reverse();
+  const visible = showAll ? recent : recent.slice(0, 8);
+
+  return (
+    <div className="page page-narrow">
+      <header className="row-between">
+        <h1 className="title-xl">Evolução</h1>
+        <button type="button" className="btn btn-primary btn-sm" onClick={onCheckIn}>
+          <Plus size={20} aria-hidden="true" />
+          Check-in
         </button>
-      </div>
+      </header>
+      <Segmented label="O que ver" value={tab} onChange={setTab} options={[{ id: 'loads', label: 'Cargas' }, { id: 'body', label: 'Corpo' }]} />
 
-      <div className="admin-grid" style={{ marginBottom: 20 }}>
-        <div className="card">
-          <div className="card-header">
-            <div>
-              <h2 className="card-title">Composição Corporal</h2>
-              <p className="card-subtitle">Peso (kg), % Gordura e % Músculo</p>
-            </div>
-          </div>
-          <div style={{ width: '100%', height: 240 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={bodyData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    background: 'var(--chart-tooltip-bg)',
-                    border: '1px solid var(--border-strong)',
-                    borderRadius: 10,
-                    fontSize: 12,
-                  }}
-                />
-                <Area type="monotone" dataKey="peso" name="Peso (kg)" stroke="var(--teal)" fill="var(--teal-soft)" strokeWidth={2.2} />
-                <Area type="monotone" dataKey="musculo" name="% Músculo" stroke="var(--accent)" fill="var(--accent-soft)" strokeWidth={2.2} />
-                <Area type="monotone" dataKey="gordura" name="% Gordura" stroke="var(--amber)" fill="none" strokeWidth={2} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header" style={{ alignItems: 'center' }}>
-            <div>
-              <h2 className="card-title">Progressão por Exercício</h2>
-              <p className="card-subtitle">Carga máxima registrada</p>
-            </div>
-            <select
-              className="select"
-              style={{ maxWidth: 210, padding: '7px 10px', fontSize: '0.82rem' }}
-              value={selectedExId}
-              onChange={(e) => setSelectedExId(e.target.value)}
-            >
-              {allExercises.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div style={{ width: '100%', height: 240 }}>
-            {loadData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={loadData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                  <XAxis dataKey="date" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'var(--chart-tooltip-bg)',
-                      border: '1px solid var(--border-strong)',
-                      borderRadius: 10,
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area type="monotone" dataKey="carga" name="Carga Máx (kg)" stroke="var(--accent)" fill="var(--accent-soft)" strokeWidth={2.5} />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                Registre uma sessão com este exercício para ver o gráfico.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="admin-grid">
-        <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">Histórico de Check-ins</h2>
-          </div>
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Peso</th>
-                  <th>IMC</th>
-                  <th>Gordura</th>
-                  <th>Músculo</th>
-                  <th>Água</th>
-                  <th>Visceral</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...checkIns].reverse().map((ci) => (
-                  <tr key={ci.id}>
-                    <td>{new Date(ci.date).toLocaleDateString('pt-BR')}</td>
-                    <td className="tabular" style={{ fontWeight: 600 }}>{ci.weightKg.toFixed(1).replace('.', ',')} kg</td>
-                    <td className="tabular">{ci.bmi !== undefined ? ci.bmi.toFixed(1).replace('.', ',') : '—'}</td>
-                    <td className="tabular">{ci.bodyFatPct.toFixed(1).replace('.', ',')}%</td>
-                    <td className="tabular" style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                      {ci.musclePct.toFixed(1).replace('.', ',')}%
-                    </td>
-                    <td className="tabular">{ci.waterPct !== undefined ? `${ci.waterPct.toFixed(1).replace('.', ',')}%` : '—'}</td>
-                    <td className="tabular">{ci.visceralFat !== undefined ? ci.visceralFat.toFixed(1).replace('.', ',') : '—'}</td>
-                  </tr>
+      {tab === 'loads' ? (
+        <>
+          <LoadProgress space={space} />
+          {recent.length > 0 && (
+            <section>
+              <h2 className="title-md">Últimos treinos</h2>
+              <ul className="list">
+                {visible.map((s) => (
+                  <li key={s.id} className="list-row">
+                    <div>
+                      <strong>{s.dayTitle}</strong>
+                      <p className="muted small">{shortDate(s.date)}, {s.durationMinutes} min</p>
+                    </div>
+                    <span className="num">{fmt(s.totalVolume, 0)} kg</span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">Sessões Recentes</h2>
-          </div>
-          <div className="data-table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Treino</th>
-                  <th>Duração</th>
-                  <th>Volume</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...sessions].reverse().slice(0, 8).map((s) => (
-                  <tr key={s.id}>
-                    <td>{new Date(s.date).toLocaleDateString('pt-BR')}</td>
-                    <td style={{ fontWeight: 600 }}>{s.dayCode} — {s.dayTitle}</td>
-                    <td className="tabular">{s.durationMinutes} min</td>
-                    <td className="tabular" style={{ color: 'var(--teal)', fontWeight: 600 }}>
-                      {s.totalVolume.toLocaleString('pt-BR')} kg
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+              </ul>
+              {recent.length > 8 && (
+                <button type="button" className="link-btn" onClick={() => setShowAll((v) => !v)}>
+                  {showAll ? 'Mostrar menos' : `Ver todos os ${recent.length} treinos`}
+                </button>
+              )}
+            </section>
+          )}
+        </>
+      ) : checkIns.length === 0 ? (
+        <p className="card muted">Nenhum check-in ainda. Registre suas medidas para ver a evolução do corpo.</p>
+      ) : (
+        <BodyHistory space={space} />
+      )}
     </div>
+  );
+}
+
+function BodyHistory({ space: { checkIns } }: { space: UserDataSpace }) {
+  const series = [
+    { label: 'Peso', unit: 'kg', field: 'weightKg' },
+    { label: 'Gordura', unit: '%', field: 'bodyFatPct' },
+    { label: 'Músculo', unit: '%', field: 'musclePct' },
+  ] as const;
+  const last = checkIns[checkIns.length - 1];
+  const cell = (v: number | undefined, unit = '') => (v === undefined ? 'Sem registro' : `${fmt(v)}${unit}`);
+  return (
+    <>
+      <p className="muted">Último check-in {daysAgo(last.date)}.</p>
+      {series.map((s) => (
+        <section key={s.field} className="card stack-sm">
+          <h2 className="title-md">{s.label}</h2>
+          <p className="big-number">{fmt(last[s.field])} <small>{s.unit}</small></p>
+          {checkIns.length > 1 && (
+            <LineChart name={s.label} unit={s.unit} points={checkIns.map((c) => ({ label: shortDate(c.date), value: c[s.field] }))} />
+          )}
+        </section>
+      ))}
+      <section>
+        <h2 className="title-md">Todos os check-ins</h2>
+        <ul className="list">
+          {[...checkIns].reverse().map((c) => (
+            <li key={c.id}>
+              <details>
+                <summary className="list-row">
+                  <span>{shortDate(c.date)}</span>
+                  <span className="num">{fmt(c.weightKg)} kg</span>
+                </summary>
+                <dl className="facts">
+                  <div><dt>Gordura</dt><dd>{cell(c.bodyFatPct, '%')}</dd></div>
+                  <div><dt>Músculo</dt><dd>{cell(c.musclePct, '%')}</dd></div>
+                  <div><dt>IMC</dt><dd>{cell(c.bmi)}</dd></div>
+                  <div><dt>Água</dt><dd>{cell(c.waterPct, '%')}</dd></div>
+                  <div><dt>Gordura visceral</dt><dd>{cell(c.visceralFat)}</dd></div>
+                  <div><dt>Massa esquelética</dt><dd>{cell(c.skeletalMusclePct, '%')}</dd></div>
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'system' | 'dark' | 'light';
 
 export type GeminiModelId =
   | 'gemini-helium'
@@ -30,13 +30,7 @@ export type MovementPattern =
   | 'core'
   | 'calf';
 
-export type NavTab =
-  | 'dashboard'
-  | 'generator'
-  | 'workouts'
-  | 'player'
-  | 'evolution'
-  | 'admin';
+export type NavTab = 'today' | 'workouts' | 'evolution' | 'account' | 'admin';
 
 export interface ExerciseCatalogItem {
   id: string;
@@ -150,13 +144,9 @@ export interface UserProfile {
   level: ExperienceLevel;
 }
 
-export interface AdminSettings {
-  apiKey: string;
+export interface AppSettings {
   selectedModel: GeminiModelId;
   checkInIntervalDays: number;
-  theme: ThemeMode;
-  appsScriptUrl: string;
-  appsScriptToken: string;
 }
 
 export type UserRole = 'admin' | 'user';
@@ -166,10 +156,27 @@ export interface AppUserAccount {
   username: string;
   name: string;
   role: UserRole;
-  password?: string;
-  hasPassword?: boolean;
-  createdAt: string;
   active: boolean;
+  createdAt: string;
+  hasPassword?: boolean;
+  mustChangePassword?: boolean;
+  lastAccessAt?: string;
+  passwordChangedAt?: string;
+  blocked?: boolean;
+}
+
+export interface DeviceSession {
+  id: string;
+  device: string;
+  lastUsedAt: string;
+  current: boolean;
+}
+
+export interface SecurityEvent {
+  at: string;
+  event: string;
+  person: string;
+  actor: string;
 }
 
 export interface UserDataSpace {
@@ -179,17 +186,4 @@ export interface UserDataSpace {
   sessions: WorkoutSessionLog[];
   lastCheckInPromptDismissedAt: string | null;
   nextDayIndex: number;
-}
-
-export interface ApolloState {
-  profile: UserProfile;
-  admin: AdminSettings;
-  activePlan: WorkoutPlan;
-  checkIns: BodyCheckIn[];
-  sessions: WorkoutSessionLog[];
-  lastCheckInPromptDismissedAt: string | null;
-  nextDayIndex: number;
-  users: AppUserAccount[];
-  currentUserId: string | null;
-  userDataById: Record<string, UserDataSpace>;
 }

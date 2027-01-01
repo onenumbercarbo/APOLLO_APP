@@ -1,254 +1,177 @@
-import { useState } from 'react';
-import { CheckCircle2, Loader2 } from 'lucide-react';
-import { CheckInModal } from './components/CheckInModal';
-import { Sidebar } from './components/Sidebar';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, TriangleAlert } from 'lucide-react';
+import { CheckInDialog } from './components/CheckInDialog';
+import { Navigation } from './components/Navigation';
+import { ConfirmDialog } from './components/ui';
 import { useApolloStore } from './hooks/useApolloStore';
+import { AccountPage } from './pages/AccountPage';
 import { AdminPage } from './pages/AdminPage';
-import { AiGeneratorPage } from './pages/AiGeneratorPage';
-import { DashboardPage } from './pages/DashboardPage';
 import { EvolutionPage } from './pages/EvolutionPage';
-import { LoginPage } from './pages/LoginPage';
-import { MyWorkoutsPage } from './pages/MyWorkoutsPage';
-import { WorkoutPlayerPage } from './pages/WorkoutPlayerPage';
-import type { NavTab, WorkoutSessionLog } from './types/apollo';
+import { CreatePasswordPage, LoginPage } from './pages/LoginPage';
+import { PlayerPage } from './pages/PlayerPage';
+import { SummaryPage, type Summary } from './pages/SummaryPage';
+import { TodayPage } from './pages/TodayPage';
+import { WorkoutsPage } from './pages/WorkoutsPage';
+import type { NavTab, WorkoutDay, WorkoutSessionLog } from './types/apollo';
+import { bestWeight } from './utils';
+
+const draftKeyFor = (userId: string) => `apollo_treino_${userId}`;
+
+function draftDayId(key: string): string | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || 'null')?.dayId ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export default function App() {
-  const {
-    state,
-    currentUser,
-    isAdmin,
-    authReady,
-    isServerMode,
-    serverUrl,
-    sessionToken,
-    syncStatus,
-    lastSyncAt,
-    syncError,
-    setTheme,
-    toggleTheme,
-    updateProfile,
-    updateAdmin,
-    saveWorkoutPlan,
-    addBodyCheckIn,
-    dismissCheckInBanner,
-    recordWorkoutSession,
-    getPreviousMaxWeight,
-    loginUser,
-    logoutUser,
-    addUser,
-    updateUser,
-    toggleUserActive,
-    deleteUser,
-    forceSaveNow,
-    exportData,
-    importData,
-    resetDemoData,
-    isCheckInDue,
-  } = useApolloStore();
+  const store = useApolloStore();
+  const { currentUser, space, isAdmin, api } = store;
+  const [tab, setTab] = useState<NavTab>('today');
+  const [activeDay, setActiveDay] = useState<WorkoutDay | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [checkIn, setCheckIn] = useState(false);
+  const [unsavedExit, setUnsavedExit] = useState(false);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(0);
 
-  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
-  const [activeDayId, setActiveDayId] = useState<string>(
-    state.activePlan.days[state.nextDayIndex]?.id ?? state.activePlan.days[0]?.id ?? '',
-  );
-  const [checkInOpen, setCheckInOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 3200);
+  const showToast = (text: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(text);
+    toastTimer.current = window.setTimeout(() => setToast(''), 4000);
   };
 
-  if (!authReady) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'grid',
-          placeItems: 'center',
-          background: 'var(--bg-app)',
-          color: 'var(--text-secondary)',
-          gap: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
-          <Loader2 size={20} className="spin" style={{ color: 'var(--accent)' }} />
-          Verificando sessão...
-        </div>
-      </div>
-    );
-  }
+  // Cada pessoa que entra começa do início, sem telas abertas por outra
+  const userId = currentUser?.id;
+  useEffect(() => {
+    setTab('today');
+    setActiveDay(null);
+    setSummary(null);
+    setGenerating(false);
+    setCheckIn(false);
+    setUnsavedExit(false);
+  }, [userId]);
 
-  if (!currentUser) {
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab, generating, activeDay, summary]);
+
+  if (!store.authReady) {
+    return <main className="loading" role="status"><Loader2 size={24} className="spin" aria-hidden="true" />Carregando</main>;
+  }
+  if (!currentUser) return <LoginPage store={store} />;
+  if (store.mustChangePassword) return <CreatePasswordPage store={store} />;
+  if (!space) return null;
+
+  const draftKey = draftKeyFor(currentUser.id);
+
+  const finishWorkout = (session: WorkoutSessionLog) => {
+    const records = session.exercises.flatMap((e) => {
+      const before = bestWeight(space.sessions, e.exerciseId);
+      return before !== null && e.maxWeight > before ? [{ name: e.name, before, now: e.maxWeight }] : [];
+    });
+    store.recordSession(session);
+    setSummary({ session, records, plannedSets: activeDay?.exercises.reduce((n, e) => n + e.targetSets, 0) ?? 0 });
+    setActiveDay(null);
+    setTab('today');
+  };
+
+  if (activeDay) {
     return (
-      <LoginPage
-        theme={state.admin.theme}
-        serverUrl={serverUrl}
-        onToggleTheme={toggleTheme}
-        onSetServerUrl={(url) => updateAdmin({ appsScriptUrl: url })}
-        onLogin={async (username, password) => {
-          const res = await loginUser(username, password);
-          if (res.ok) {
-            setActiveTab('dashboard');
-          }
-          return res;
-        }}
+      <PlayerPage
+        key={activeDay.id}
+        day={activeDay}
+        sessions={space.sessions}
+        draftKey={draftKey}
+        onExit={() => setActiveDay(null)}
+        onFinish={finishWorkout}
       />
     );
   }
+  if (summary) return <SummaryPage summary={summary} store={store} onClose={() => setSummary(null)} />;
 
-  const effectiveTab: NavTab = !isAdmin && activeTab === 'admin' ? 'dashboard' : activeTab;
+  const pendingId = draftDayId(draftKey);
+  const pendingIndex = space.activePlan.days.findIndex((d) => d.id === pendingId);
+  const todaySpace = pendingIndex === -1 ? space : { ...space, nextDayIndex: pendingIndex };
+  const activeTab = tab === 'admin' && !isAdmin ? 'today' : tab;
 
-  const handleStartWorkout = (dayId: string) => {
-    setActiveDayId(dayId);
-    setActiveTab('player');
-  };
-
-  const handleFinishSession = (session: WorkoutSessionLog) => {
-    recordWorkoutSession(session);
-    setActiveTab('dashboard');
-    showToast(
-      `Treino ${session.dayCode} finalizado! Volume total: ${session.totalVolume.toLocaleString('pt-BR')} kg.`,
-    );
-  };
-
-  const handleSaveCheckIn = (
-    data: Omit<import('./types/apollo').BodyCheckIn, 'id' | 'date'>,
-    recalibrateWithAi: boolean,
-  ) => {
-    addBodyCheckIn(data);
-    setCheckInOpen(false);
-    if (recalibrateWithAi) {
-      setActiveTab('generator');
-      showToast('Check-in salvo! Revise os dados e gere seu treino recalibrado.');
-    } else {
-      showToast('Check-in corporal salvo com sucesso!');
+  const exit = async (force = false) => {
+    if (!(await store.logout(force))) {
+      setUnsavedExit(true);
+      return;
+    }
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch {
+      // Nada a limpar
     }
   };
 
-  const activeDay =
-    state.activePlan.days.find((d) => d.id === activeDayId) ??
-    state.activePlan.days[state.nextDayIndex] ??
-    state.activePlan.days[0];
-
-  const previousCheckIn = state.checkIns[state.checkIns.length - 1];
-  const modelLabel = isServerMode
-    ? `Servidor • ${state.admin.selectedModel}`
-    : state.admin.apiKey.trim()
-      ? state.admin.selectedModel
-      : 'Modo Demo';
-
   return (
-    <div className="app-shell">
-      <Sidebar
-        activeTab={effectiveTab}
-        onSelectTab={setActiveTab}
-        theme={state.admin.theme}
-        onToggleTheme={toggleTheme}
-        profile={state.profile}
-        modelLabel={modelLabel}
+    <div className="shell">
+      <Navigation
+        active={activeTab}
         isAdmin={isAdmin}
-        onLogout={() => {
-          logoutUser();
-          setActiveTab('dashboard');
+        onSelect={(next) => {
+          setGenerating(false);
+          setTab(next);
         }}
       />
-
-      <main className="main-content">
-        {effectiveTab === 'dashboard' && (
-          <DashboardPage
-            state={state}
-            isCheckInDue={isCheckInDue}
-            onOpenCheckIn={() => setCheckInOpen(true)}
-            onDismissCheckIn={dismissCheckInBanner}
-            onStartWorkout={handleStartWorkout}
-            onGoToGenerator={() => setActiveTab('generator')}
+      <main className="content">
+        {store.syncStatus === 'error' && (
+          <div className="banner" role="alert">
+            <TriangleAlert size={20} aria-hidden="true" />
+            <span className="grow">Há dados não salvos. {store.syncError}</span>
+            <button type="button" className="link-btn" onClick={() => void store.saveNow()}>Salvar agora</button>
+          </div>
+        )}
+        {activeTab === 'today' && (
+          <TodayPage
+            space={todaySpace}
+            inProgress={pendingIndex !== -1}
+            checkInIntervalDays={store.settings.checkInIntervalDays}
+            onStart={setActiveDay}
+            onCheckIn={() => setCheckIn(true)}
           />
         )}
-
-        {effectiveTab === 'generator' && (
-          <AiGeneratorPage
-            profile={state.profile}
-            admin={state.admin}
-            activePlan={state.activePlan}
-            isAdmin={isAdmin}
-            isServerMode={isServerMode}
-            serverUrl={serverUrl}
-            sessionToken={sessionToken}
-            onUpdateProfile={updateProfile}
-            onSavePlan={(plan) => {
-              saveWorkoutPlan(plan);
-              showToast(`Plano "${plan.name}" salvo como ativo!`);
-            }}
-            onStartWorkout={handleStartWorkout}
-            onOpenAdmin={() => setActiveTab('admin')}
-          />
+        {activeTab === 'workouts' && (
+          <WorkoutsPage store={store} space={space} generating={generating} onGenerating={setGenerating} onStart={setActiveDay} onToast={showToast} />
         )}
-
-        {effectiveTab === 'workouts' && (
-          <MyWorkoutsPage
-            plan={state.activePlan}
-            onStartWorkout={handleStartWorkout}
-          />
+        {activeTab === 'evolution' && <EvolutionPage space={space} onCheckIn={() => setCheckIn(true)} />}
+        {activeTab === 'account' && (
+          <AccountPage store={store} onOpenAdmin={() => setTab('admin')} onLogout={() => void exit()} onToast={showToast} />
         )}
-
-        {effectiveTab === 'player' && activeDay && (
-          <WorkoutPlayerPage
-            key={`${currentUser.id}-${activeDay.id}`}
-            day={activeDay}
-            sessions={state.sessions}
-            getPreviousMaxWeight={getPreviousMaxWeight}
-            onFinishSession={handleFinishSession}
-          />
-        )}
-
-        {effectiveTab === 'evolution' && (
-          <EvolutionPage
-            state={state}
-            onOpenCheckIn={() => setCheckInOpen(true)}
-          />
-        )}
-
-        {effectiveTab === 'admin' && isAdmin && (
-          <AdminPage
-            state={state}
-            admin={state.admin}
-            currentUserId={currentUser.id}
-            isServerMode={isServerMode}
-            serverUrl={serverUrl}
-            sessionToken={sessionToken}
-            syncStatus={syncStatus}
-            lastSyncAt={lastSyncAt}
-            syncError={syncError}
-            onUpdateAdmin={updateAdmin}
-            onSetTheme={setTheme}
-            onAddUser={addUser}
-            onToggleUserActive={toggleUserActive}
-            onDeleteUser={deleteUser}
-            onUpdateUser={updateUser}
-            onForceSave={forceSaveNow}
-            onExport={exportData}
-            onImport={importData}
-            onResetDemo={resetDemoData}
-            onToast={showToast}
-          />
-        )}
+        {activeTab === 'admin' && api && <AdminPage store={store} api={api} onToast={showToast} />}
       </main>
 
-      {checkInOpen && (
-        <CheckInModal
-          profile={state.profile}
-          previousCheckIn={previousCheckIn}
-          onClose={() => setCheckInOpen(false)}
-          onSave={handleSaveCheckIn}
+      {checkIn && (
+        <CheckInDialog
+          previous={space.checkIns[space.checkIns.length - 1]}
+          onClose={() => setCheckIn(false)}
+          onSave={(data, generate) => {
+            store.addCheckIn(data);
+            setCheckIn(false);
+            showToast('Check-in salvo.');
+            if (generate) {
+              setTab('workouts');
+              setGenerating(true);
+            }
+          }}
         />
       )}
-
-      {toast && (
-        <div className="toast" role="status">
-          <CheckCircle2 size={17} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-          <span>{toast}</span>
-        </div>
+      {unsavedExit && (
+        <ConfirmDialog
+          danger
+          title="Sair sem salvar?"
+          text="Seus últimos dados não chegaram ao servidor e serão perdidos se você sair agora."
+          action="Sair e perder"
+          onClose={() => setUnsavedExit(false)}
+          onConfirm={() => void exit(true)}
+        />
       )}
+      <div className="toast-area" role="status">{toast && <p className="toast">{toast}</p>}</div>
     </div>
   );
 }

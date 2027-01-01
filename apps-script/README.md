@@ -1,30 +1,52 @@
-# Configuração Segura do Back-end Apollo (Google Apps Script)
+# Servidor do Apollo (Google Apps Script)
 
-Com esta versão, **qualquer usuário abre o link normal do Apollo (`https://onenumbercarbo.github.io/APOLLO_APP/`) em qualquer celular** e digita apenas o próprio usuário e senha — sem configurar nada no aparelho e sem expor nenhuma chave!
+## Instalar ou atualizar
 
-## Como funciona a segurança
-- **Senhas protegidas com Salt + SHA-256** na aba `Usuarios` (nunca trafegam de volta para o navegador).
-- **Sessão individual de 2 horas** (token aleatório gravado como hash na aba `SessoesAuth`).
-- **Isolamento total:** cada usuário comum recebe apenas os **próprios** treinos, cargas e check-ins.
-- **Rotas de Admin bloqueadas no servidor:** somente contas com `role = admin` conseguem criar/editar/excluir usuários ou mudar o modelo Gemini.
-- **`GEMINI_API_KEY` oculta no servidor** (nunca aparece no GitHub nem no navegador).
+Faça uma cópia da planilha antes de atualizar (**Arquivo > Fazer uma cópia**).
 
-## Passo a passo
+1. Na planilha do Apollo, abra **Extensões > Apps Script**.
+2. Substitua todo o conteúdo de `Code.gs` pelo arquivo [`Code.gs`](./Code.gs) e salve.
+3. Em **Configurações do projeto > Propriedades do script**, confira `GEMINI_API_KEY`.
+4. Se você ainda não tem um administrador, ou se ele usa a antiga senha padrão, escolha a função `redefinirSenhaAdmin` no editor e clique em **Executar**. A senha temporária aparece em **Registro de execução**.
+5. Em **Implantar > Gerenciar implantações**, edite a implantação, escolha **Nova versão** e clique em **Implantar**. Use *Executar como: Eu* e *Quem pode acessar: Qualquer pessoa*. Na primeira vez, use **Nova implantação > App da Web**.
+6. No GitHub, em **Settings > Secrets and variables > Actions > Variables**, defina `VITE_APPS_SCRIPT_URL` com o endereço terminado em `/exec`.
+7. Publique o site. Entre como administrador e crie sua senha definitiva.
 
-1. No Google Sheets vinculado ao Apollo, clique em **Extensões → Apps Script**.
-2. Substitua todo o conteúdo de `Code.gs` pelo arquivo [`apps-script/Code.gs`](./Code.gs) e salve.
-3. Em **Configurações do projeto → Propriedades do script**, configure:
-   - `GEMINI_API_KEY` *(obrigatória para gerar treinos via IA)* → sua chave do Google AI Studio.
-   - `ADMIN_USERNAME` *(opcional, padrão `admin`)*
-   - `ADMIN_PASSWORD` *(recomendado!)* → senha inicial do administrador caso a aba `Usuarios` ainda esteja vazia.
-   - *(O antigo `APP_TOKEN` não é mais necessário nesta arquitetura — a proteção agora é por login/senha individual).*
-4. Clique em **Implantar → Gerenciar implantações → Editar (lápis) → Nova versão → Implantar**:
-   - Executar como: **Eu**
-   - Quem pode acessar: **Qualquer pessoa**
-   *(Na primeira vez, clique em Nova implantação → App da Web e copie a URL terminada em `/exec`).*
-5. No repositório GitHub (`APOLLO_APP`), acesse **Settings → Secrets and variables → Actions → Variables → New repository variable**:
-   - Name: `VITE_APPS_SCRIPT_URL`
-   - Value: sua URL terminada em `/exec`
-6. Re-execute o workflow **Deploy Apollo to GitHub Pages** (ou faça qualquer push na `main`).
+## Propriedades do script
 
-Pronto! A partir daí todos os usuários entram direto pelo link principal com os próprios dados sincronizados em qualquer dispositivo.
+| Propriedade | Uso |
+|---|---|
+| `GEMINI_API_KEY` | Chave da IA. Necessária para gerar treinos com IA |
+| `ADMIN_USERNAME` | Opcional. Usuário do primeiro administrador (padrão: `admin`) |
+| `ADMIN_PASSWORD` | Opcional. Senha temporária do primeiro administrador, com 10 caracteres ou mais. Apague depois do primeiro acesso |
+| `SPREADSHEET_ID` | Opcional. Só para script fora da planilha |
+| `AI_DAILY_LIMIT_USER` | Opcional. Treinos com IA por pessoa por dia (padrão: 10) |
+| `AI_DAILY_LIMIT_TOTAL` | Opcional. Treinos com IA por dia, somando todos (padrão: 100) |
+| `PASSWORD_PEPPER` | Criada pelo servidor. **Não apague nem altere:** sem ela nenhuma senha funciona |
+
+## Depois de atualizar
+
+- Execute `limparDadosOrfaos` uma vez para apagar treinos e medidas de pessoas que já tinham sido excluídas.
+- Se existir a aba antiga `Estado`, confira se todos conseguem entrar e depois apague a aba. Ela guarda senhas em texto puro. Apague também as cópias antigas da planilha que a contenham.
+- Compartilhe a planilha somente com quem administra o app. Quem abre a planilha vê os dados de todos.
+
+## O que muda para quem já usa
+
+- As senhas atuais continuam valendo e são reforçadas no próximo login.
+- Quem tem senha com menos de 10 caracteres cria uma nova ao entrar.
+- A antiga senha padrão do administrador deixa de funcionar.
+- Contas sem senha não entram até o administrador usar **Gerenciar > Redefinir senha**.
+
+## Regras de segurança
+
+- 5 senhas erradas bloqueiam o usuário por 15 minutos.
+- Senhas são guardadas com PBKDF2-SHA256, sal individual e um segredo fora da planilha.
+- A sessão termina após 2 horas sem uso. Trocar ou redefinir a senha desconecta os outros aparelhos.
+- Cada pessoa recebe só os próprios dados. As rotas de administração são conferidas no servidor.
+- O servidor valida os dados e os grava como texto, para que nada vire fórmula na planilha.
+- Excluir uma conta apaga também treinos, medidas e sessões.
+- O registro de segurança guarda os últimos 1.000 eventos e mostra os de 30 dias.
+
+## Recuperar o acesso do administrador
+
+Execute `redefinirSenhaAdmin` no editor do Apps Script e use a senha temporária mostrada no registro de execução.
