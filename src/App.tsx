@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { CheckInModal } from './components/CheckInModal';
 import { Sidebar } from './components/Sidebar';
 import { useApolloStore } from './hooks/useApolloStore';
@@ -17,10 +17,13 @@ export default function App() {
     state,
     currentUser,
     isAdmin,
+    authReady,
+    isServerMode,
+    serverUrl,
+    sessionToken,
     syncStatus,
     lastSyncAt,
     syncError,
-    syncPullNow,
     setTheme,
     toggleTheme,
     updateProfile,
@@ -33,12 +36,12 @@ export default function App() {
     loginUser,
     logoutUser,
     addUser,
+    updateUser,
     toggleUserActive,
     deleteUser,
-    updateUser,
+    forceSaveNow,
     exportData,
     importData,
-    replaceSyncedState,
     resetDemoData,
     isCheckInDue,
   } = useApolloStore();
@@ -55,18 +58,35 @@ export default function App() {
     window.setTimeout(() => setToast(null), 3200);
   };
 
+  if (!authReady) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          background: 'var(--bg-app)',
+          color: 'var(--text-secondary)',
+          gap: 10,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600 }}>
+          <Loader2 size={20} className="spin" style={{ color: 'var(--accent)' }} />
+          Verificando sessão...
+        </div>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <LoginPage
         theme={state.admin.theme}
-        appsScriptUrl={state.admin.appsScriptUrl}
-        appsScriptToken={state.admin.appsScriptToken}
-        syncStatus={syncStatus}
-        syncError={syncError}
+        serverUrl={serverUrl}
         onToggleTheme={toggleTheme}
-        onSyncPull={syncPullNow}
-        onLogin={(username, password) => {
-          const res = loginUser(username, password);
+        onSetServerUrl={(url) => updateAdmin({ appsScriptUrl: url })}
+        onLogin={async (username, password) => {
+          const res = await loginUser(username, password);
           if (res.ok) {
             setActiveTab('dashboard');
           }
@@ -111,8 +131,8 @@ export default function App() {
     state.activePlan.days[0];
 
   const previousCheckIn = state.checkIns[state.checkIns.length - 1];
-  const modelLabel = state.admin.appsScriptUrl.trim()
-    ? `Apps Script • ${state.admin.selectedModel}`
+  const modelLabel = isServerMode
+    ? `Servidor • ${state.admin.selectedModel}`
     : state.admin.apiKey.trim()
       ? state.admin.selectedModel
       : 'Modo Demo';
@@ -151,6 +171,9 @@ export default function App() {
             admin={state.admin}
             activePlan={state.activePlan}
             isAdmin={isAdmin}
+            isServerMode={isServerMode}
+            serverUrl={serverUrl}
+            sessionToken={sessionToken}
             onUpdateProfile={updateProfile}
             onSavePlan={(plan) => {
               saveWorkoutPlan(plan);
@@ -190,6 +213,9 @@ export default function App() {
             state={state}
             admin={state.admin}
             currentUserId={currentUser.id}
+            isServerMode={isServerMode}
+            serverUrl={serverUrl}
+            sessionToken={sessionToken}
             syncStatus={syncStatus}
             lastSyncAt={lastSyncAt}
             syncError={syncError}
@@ -199,9 +225,9 @@ export default function App() {
             onToggleUserActive={toggleUserActive}
             onDeleteUser={deleteUser}
             onUpdateUser={updateUser}
+            onForceSave={forceSaveNow}
             onExport={exportData}
             onImport={importData}
-            onReplaceSyncedState={replaceSyncedState}
             onResetDemo={resetDemoData}
             onToast={showToast}
           />

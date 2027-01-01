@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import {
   CheckCircle2,
   Cloud,
-  CloudDownload,
   CloudUpload,
   Download,
   Eye,
@@ -24,12 +23,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { SyncStatus } from '../hooks/useApolloStore';
+import { DEFAULT_APPS_SCRIPT_URL } from '../config';
+import type { ActionResult, SyncStatus } from '../hooks/useApolloStore';
 import {
-  buildDeviceConnectLink,
-  loadStateFromAppsScript,
+  adminTestGeminiViaServer,
+  buildServerUrlLink,
   pingAppsScript,
-  saveStateToAppsScript,
 } from '../services/appsScriptService';
 import { GEMINI_MODELS, testGeminiConnection } from '../services/geminiService';
 import type {
@@ -44,6 +43,9 @@ interface AdminPageProps {
   state: ApolloState;
   admin: AdminSettings;
   currentUserId: string;
+  isServerMode: boolean;
+  serverUrl: string;
+  sessionToken: string;
   syncStatus: SyncStatus;
   lastSyncAt: string | null;
   syncError: string | null;
@@ -54,19 +56,19 @@ interface AdminPageProps {
     username: string;
     password: string;
     role: UserRole;
-  }) => { ok: boolean; error?: string };
-  onToggleUserActive: (userId: string) => { ok: boolean; error?: string };
-  onDeleteUser: (userId: string) => { ok: boolean; error?: string };
+  }) => Promise<ActionResult>;
+  onToggleUserActive: (userId: string) => Promise<ActionResult>;
+  onDeleteUser: (userId: string) => Promise<ActionResult>;
   onUpdateUser: (input: {
     userId: string;
     name: string;
     username: string;
     password?: string;
     role: UserRole;
-  }) => { ok: boolean; error?: string };
+  }) => Promise<ActionResult>;
+  onForceSave: () => Promise<ActionResult>;
   onExport: () => string;
   onImport: (json: string) => boolean;
-  onReplaceSyncedState: (remote: Partial<ApolloState>) => void;
   onResetDemo: () => void;
   onToast: (message: string) => void;
 }
@@ -75,6 +77,9 @@ export function AdminPage({
   state,
   admin,
   currentUserId,
+  isServerMode,
+  serverUrl,
+  sessionToken,
   syncStatus,
   lastSyncAt,
   syncError,
@@ -84,24 +89,24 @@ export function AdminPage({
   onToggleUserActive,
   onDeleteUser,
   onUpdateUser,
+  onForceSave,
   onExport,
   onImport,
-  onReplaceSyncedState,
   onResetDemo,
   onToast,
 }: AdminPageProps) {
   const [showKey, setShowKey] = useState(false);
-  const [showToken, setShowToken] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  const [gasBusy, setGasBusy] = useState<'ping' | 'push' | 'pull' | null>(null);
+  const [gasBusy, setGasBusy] = useState<'ping' | 'push' | 'gemini' | null>(null);
   const [gasStatus, setGasStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [newName, setNewName] = useState('');
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('user');
+  const [userBusy, setUserBusy] = useState(false);
   const [userError, setUserError] = useState<string | null>(null);
 
   const [editingUser, setEditingUser] = useState<AppUserAccount | null>(null);
@@ -110,6 +115,7 @@ export function AdminPage({
   const [editPassword, setEditPassword] = useState('');
   const [editRole, setEditRole] = useState<UserRole>('user');
   const [showEditPass, setShowEditPass] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -124,16 +130,19 @@ export function AdminPage({
     setEditError(null);
   };
 
-  const handleSaveEditUser = (e: React.FormEvent) => {
+  const handleSaveEditUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
-    const res = onUpdateUser({
+    setEditBusy(true);
+    setEditError(null);
+    const res = await onUpdateUser({
       userId: editingUser.id,
       name: editName,
       username: editUsername,
       password: editPassword,
       role: editRole,
     });
+    setEditBusy(false);
     if (!res.ok) {
       setEditError(res.error || 'Erro ao atualizar usuário.');
       return;
@@ -142,19 +151,21 @@ export function AdminPage({
     setEditingUser(null);
   };
 
-  const handleCreateUser = (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onAddUser({
+    setUserBusy(true);
+    setUserError(null);
+    const res = await onAddUser({
       name: newName,
       username: newUsername,
       password: newPassword,
       role: newRole,
     });
+    setUserBusy(false);
     if (!res.ok) {
       setUserError(res.error || 'Erro ao cadastrar usuário.');
       return;
     }
-    setUserError(null);
     setNewName('');
     setNewUsername('');
     setNewPassword('');
@@ -162,7 +173,7 @@ export function AdminPage({
     onToast('Usuário cadastrado com sucesso!');
   };
 
-  const handleTest = async () => {
+  const handleTestDirect = async () => {
     setTesting(true);
     setTestResult(null);
     const result = await testGeminiConnection(admin.apiKey, admin.selectedModel);
@@ -174,9 +185,9 @@ export function AdminPage({
     setGasBusy('ping');
     setGasStatus(null);
     try {
-      const res = await pingAppsScript(admin.appsScriptUrl, admin.appsScriptToken);
+      const res = await pingAppsScript(serverUrl);
       const keyInfo = res.hasGeminiKey
-        ? 'GEMINI_API_KEY detectada no servidor.'
+        ? 'GEMINI_API_KEY ativa no servidor.'
         : 'Atenção: GEMINI_API_KEY ainda não foi configurada nas Propriedades do Script.';
       setGasStatus({ ok: true, message: `${res.message} ${keyInfo}` });
     } catch (err) {
@@ -189,49 +200,33 @@ export function AdminPage({
     }
   };
 
-  const handleGasPush = async () => {
-    setGasBusy('push');
+  const handleGasTestGemini = async () => {
+    if (!sessionToken) return;
+    setGasBusy('gemini');
     setGasStatus(null);
     try {
-      const res = await saveStateToAppsScript(
-        admin.appsScriptUrl,
-        admin.appsScriptToken,
-        state,
-      );
-      setGasStatus({
-        ok: true,
-        message: `Dados sincronizados no Google Sheets em ${new Date(res.updatedAt).toLocaleTimeString('pt-BR')}.`,
-      });
-      onToast('Dados enviados para o Google Sheets!');
+      const res = await adminTestGeminiViaServer(serverUrl, sessionToken, admin.selectedModel);
+      setGasStatus({ ok: true, message: res.message });
     } catch (err) {
       setGasStatus({
         ok: false,
-        message: err instanceof Error ? err.message : 'Erro ao salvar na nuvem.',
+        message: err instanceof Error ? err.message : 'Falha ao testar Gemini no servidor.',
       });
     } finally {
       setGasBusy(null);
     }
   };
 
-  const handleGasPull = async () => {
-    setGasBusy('pull');
+  const handleGasPush = async () => {
+    setGasBusy('push');
     setGasStatus(null);
-    try {
-      const res = await loadStateFromAppsScript(admin.appsScriptUrl, admin.appsScriptToken);
-      if (!res.state) {
-        setGasStatus({ ok: false, message: 'Nenhum dado salvo ainda na planilha.' });
-      } else {
-        onReplaceSyncedState(res.state);
-        setGasStatus({ ok: true, message: 'Dados carregados da nuvem com sucesso!' });
-        onToast('Dados sincronizados do Google Sheets!');
-      }
-    } catch (err) {
-      setGasStatus({
-        ok: false,
-        message: err instanceof Error ? err.message : 'Erro ao baixar dados da nuvem.',
-      });
-    } finally {
-      setGasBusy(null);
+    const res = await onForceSave();
+    setGasBusy(null);
+    if (res.ok) {
+      setGasStatus({ ok: true, message: 'Seus dados foram salvos na nuvem agora!' });
+      onToast('Dados salvos na nuvem!');
+    } else {
+      setGasStatus({ ok: false, message: res.error || 'Erro ao salvar na nuvem.' });
     }
   };
 
@@ -244,7 +239,7 @@ export function AdminPage({
     a.download = `apollo-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    onToast('Backup exportado com sucesso (chaves omitidas por segurança).');
+    onToast('Backup exportado com sucesso.');
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -265,7 +260,7 @@ export function AdminPage({
         <div>
           <h1 className="page-title">Admin &amp; Configurações</h1>
           <p className="page-subtitle">
-            Gerencie o modelo da API Gemini, o back-end Google Apps Script, aparência e backups.
+            Gerencie usuários, modelo da API Gemini, servidor na nuvem e aparência do Apollo.
           </p>
         </div>
       </div>
@@ -279,7 +274,9 @@ export function AdminPage({
               Usuários do App
             </h2>
             <p className="card-subtitle">
-              Cadastre outros usuários com treinos e evolução isolados. Usuários comuns não têm acesso ao Admin.
+              {isServerMode
+                ? 'Contas validadas no servidor com hash SHA-256. Usuários comuns acessam apenas os próprios treinos e não veem o Admin.'
+                : 'Cadastre usuários locais (modo demo). Configure o Apps Script para acesso multi-aparelho seguro.'}
             </p>
           </div>
           <span className="tag tag-accent tabular">{state.users.length} usuário(s)</span>
@@ -310,12 +307,12 @@ export function AdminPage({
               />
             </div>
             <div className="form-group">
-              <label htmlFor="new-user-pass" className="form-label">Senha (opcional)</label>
+              <label htmlFor="new-user-pass" className="form-label">Senha (mín. 4 caract.)</label>
               <input
                 id="new-user-pass"
                 type="password"
                 className="input"
-                placeholder="Deixe vazio para entrar direto"
+                placeholder="Defina uma senha"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
@@ -337,8 +334,8 @@ export function AdminPage({
               </select>
             </div>
 
-            <button type="submit" className="btn btn-primary btn-sm">
-              <UserPlus size={15} />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={userBusy}>
+              {userBusy ? <Loader2 size={15} className="spin" /> : <UserPlus size={15} />}
               Adicionar Usuário
             </button>
           </div>
@@ -353,6 +350,7 @@ export function AdminPage({
         <div className="exercise-list">
           {state.users.map((u) => {
             const isCurrent = u.id === currentUserId;
+            const hasPwd = u.hasPassword ?? Boolean(u.password);
             return (
               <div key={u.id} className="exercise-item">
                 <div className="exercise-item-main">
@@ -364,7 +362,7 @@ export function AdminPage({
                       {u.name} {isCurrent ? '(você)' : ''}
                     </div>
                     <div className="exercise-item-sub">
-                      @{u.username} • {u.password ? 'Com senha' : 'Sem senha'} • {u.active ? 'Ativo' : 'Desativado'}
+                      @{u.username} • {hasPwd ? 'Com senha' : 'Sem senha'} • {u.active ? 'Ativo' : 'Desativado'}
                     </div>
                   </div>
                 </div>
@@ -386,8 +384,8 @@ export function AdminPage({
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const r = onToggleUserActive(u.id);
+                        onClick={async () => {
+                          const r = await onToggleUserActive(u.id);
                           onToast(r.ok ? (u.active ? 'Usuário desativado.' : 'Usuário ativado.') : r.error || 'Erro');
                         }}
                       >
@@ -397,8 +395,8 @@ export function AdminPage({
                         type="button"
                         className="btn btn-danger btn-sm"
                         aria-label={`Excluir ${u.name}`}
-                        onClick={() => {
-                          const r = onDeleteUser(u.id);
+                        onClick={async () => {
+                          const r = await onDeleteUser(u.id);
                           onToast(r.ok ? 'Usuário removido.' : r.error || 'Erro');
                         }}
                       >
@@ -514,24 +512,35 @@ export function AdminPage({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Google Apps Script (Recomendado) */}
+          {/* Google Apps Script (Servidor Seguro) */}
           <div className="card">
             <div className="card-header">
               <div>
                 <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Cloud size={18} style={{ color: 'var(--accent)' }} />
-                  Google Apps Script (Nuvem &amp; IA Segura)
+                  Servidor Google Apps Script
                 </h2>
                 <p className="card-subtitle">
-                  Sincroniza com Google Sheets e protege sua chave Gemini no servidor
+                  Autenticação individual, Google Sheets e Gemini protegido no servidor
                 </p>
               </div>
-              <span className="tag tag-accent">Recomendado</span>
+              <span className="tag tag-accent">
+                {DEFAULT_APPS_SCRIPT_URL ? 'Fixo via GitHub' : isServerMode ? 'Conectado' : 'Offline'}
+              </span>
             </div>
 
-            <div className="form-stack">
-              <div className="form-group">
-                <label htmlFor="gas-url" className="form-label">URL do Web App (/exec)</label>
+            {DEFAULT_APPS_SCRIPT_URL ? (
+              <div className="alert alert-success" style={{ marginBottom: 12 }}>
+                <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span>
+                  A URL pública do servidor já está embutida no site via{' '}
+                  <code>VITE_APPS_SCRIPT_URL</code>. Qualquer usuário pode abrir o link normal e
+                  entrar com usuário e senha sem configurar nada no aparelho.
+                </span>
+              </div>
+            ) : (
+              <div className="form-group" style={{ marginBottom: 12 }}>
+                <label htmlFor="gas-url" className="form-label">URL pública do Web App (/exec)</label>
                 <input
                   id="gas-url"
                   type="url"
@@ -540,91 +549,74 @@ export function AdminPage({
                   value={admin.appsScriptUrl}
                   onChange={(e) => onUpdateAdmin({ appsScriptUrl: e.target.value })}
                 />
+                <span className="input-prev">
+                  Dica: defina <code>VITE_APPS_SCRIPT_URL</code> nas Variables do GitHub Actions para deixar salvo para todos os usuários.
+                </span>
               </div>
+            )}
 
-              <div className="form-group">
-                <label htmlFor="gas-token" className="form-label">Token de acesso (APP_TOKEN opcional)</label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    id="gas-token"
-                    type={showToken ? 'text' : 'password'}
-                    className="input"
-                    placeholder="Mesmo valor configurado no Script"
-                    value={admin.appsScriptToken}
-                    onChange={(e) => onUpdateAdmin({ appsScriptToken: e.target.value })}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setShowToken((s) => !s)}
-                    aria-label={showToken ? 'Ocultar token' : 'Mostrar token'}
-                  >
-                    {showToken ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={handleGasPing}
-                disabled={gasBusy !== null}
+                disabled={gasBusy !== null || !serverUrl}
               >
                 {gasBusy === 'ping' ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
-                Testar conexão
+                Testar servidor
               </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleGasPush}
-                disabled={gasBusy !== null}
-              >
-                {gasBusy === 'push' ? <Loader2 size={14} className="spin" /> : <CloudUpload size={14} />}
-                Enviar para nuvem
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleGasPull}
-                disabled={gasBusy !== null}
-              >
-                {gasBusy === 'pull' ? <Loader2 size={14} className="spin" /> : <CloudDownload size={14} />}
-                Baixar da nuvem
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={!admin.appsScriptUrl.trim()}
-                onClick={async () => {
-                  const link = buildDeviceConnectLink(
-                    admin.appsScriptUrl,
-                    admin.appsScriptToken,
-                  );
-                  try {
-                    await navigator.clipboard.writeText(link);
-                    onToast('Link copiado! Abra-o no outro aparelho para conectar e sincronizar.');
-                  } catch {
-                    window.prompt('Copie este link e abra no outro aparelho:', link);
-                  }
-                }}
-              >
-                <Link2 size={14} />
-                Link p/ outro aparelho
-              </button>
+              {isServerMode && sessionToken && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleGasTestGemini}
+                    disabled={gasBusy !== null}
+                  >
+                    {gasBusy === 'gemini' ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+                    Testar Gemini
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleGasPush}
+                    disabled={gasBusy !== null}
+                  >
+                    {gasBusy === 'push' ? <Loader2 size={14} className="spin" /> : <CloudUpload size={14} />}
+                    Salvar agora
+                  </button>
+                </>
+              )}
+              {serverUrl && !DEFAULT_APPS_SCRIPT_URL && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={async () => {
+                    const link = buildServerUrlLink(serverUrl);
+                    try {
+                      await navigator.clipboard.writeText(link);
+                      onToast('Link do servidor copiado (sem senhas nem tokens)!');
+                    } catch {
+                      window.prompt('Copie este link seguro:', link);
+                    }
+                  }}
+                >
+                  <Link2 size={14} />
+                  Link público do app
+                </button>
+              )}
             </div>
 
-            {admin.appsScriptUrl.trim() && (
+            {isServerMode && (
               <div style={{ marginTop: 10, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                <strong>Sync automático ativo:</strong>{' '}
+                <strong>Sync automático:</strong>{' '}
                 {syncStatus === 'syncing'
-                  ? 'Sincronizando com o Google Sheets...'
+                  ? 'Salvando no servidor...'
                   : syncStatus === 'synced' && lastSyncAt
-                    ? `Última sincronização às ${new Date(lastSyncAt).toLocaleTimeString('pt-BR')}.`
+                    ? `Sincronizado às ${new Date(lastSyncAt).toLocaleTimeString('pt-BR')}.`
                     : syncStatus === 'error'
-                      ? `Erro: ${syncError || 'verifique URL/token.'}`
-                      : 'Aguardando alterações para sincronizar.'}
+                      ? `Erro: ${syncError || 'verifique o servidor.'}`
+                      : 'Ativo (salva automaticamente ao editar).'}
               </div>
             )}
 
@@ -636,90 +628,71 @@ export function AdminPage({
                 <span>{gasStatus.message}</span>
               </div>
             )}
-
-            <div className="alert alert-info" style={{ marginTop: 12 }}>
-              <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>
-                Use o <strong>Link p/ outro aparelho</strong> no seu celular para carregar
-                automaticamente seus usuários, senhas, treinos e evolução. Guarde esse link apenas
-                com você (ele contém o token de acesso).
-              </span>
-            </div>
           </div>
 
-          {/* Chave da API Direta (Opcional) */}
-          <div className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <KeyRound size={18} style={{ color: 'var(--teal)' }} />
-                  Chave Gemini Direta (Opcional)
-                </h2>
-                <p className="card-subtitle">Usada apenas se o Apps Script não estiver preenchido</p>
+          {/* Chave da API Direta (apenas fallback local) */}
+          {!isServerMode && (
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <KeyRound size={18} style={{ color: 'var(--teal)' }} />
+                    Chave Gemini Local (Opcional)
+                  </h2>
+                  <p className="card-subtitle">Usada apenas no modo offline sem Apps Script</p>
+                </div>
               </div>
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="gemini-api-key" className="form-label">API Key</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  id="gemini-api-key"
-                  type={showKey ? 'text' : 'password'}
-                  className="input"
-                  placeholder="AIzaSy..."
-                  value={admin.apiKey}
-                  onChange={(e) => onUpdateAdmin({ apiKey: e.target.value })}
-                />
+              <div className="form-group">
+                <label htmlFor="gemini-api-key" className="form-label">API Key</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    id="gemini-api-key"
+                    type={showKey ? 'text' : 'password'}
+                    className="input"
+                    placeholder="AIzaSy..."
+                    value={admin.apiKey}
+                    onChange={(e) => onUpdateAdmin({ apiKey: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowKey((s) => !s)}
+                    aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
+                  >
+                    {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowKey((s) => !s)}
-                  aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleTestDirect}
+                  disabled={testing}
                 >
-                  {showKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {testing ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
+                  Testar chave local
                 </button>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleTest}
-                disabled={testing}
-              >
-                {testing ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
-                Testar chave direta
-              </button>
-              {admin.apiKey && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    onUpdateAdmin({ apiKey: '' });
-                    setTestResult(null);
-                  }}
+              {testResult && (
+                <div
+                  className={`alert ${testResult.ok ? 'alert-success' : 'alert-danger'}`}
+                  style={{ marginTop: 12 }}
                 >
-                  Limpar
-                </button>
+                  <span>{testResult.message}</span>
+                </div>
               )}
             </div>
-
-            {testResult && (
-              <div
-                className={`alert ${testResult.ok ? 'alert-success' : 'alert-danger'}`}
-                style={{ marginTop: 12 }}
-              >
-                <span>{testResult.message}</span>
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Backup Local */}
           <div className="card">
-            <h2 className="card-title" style={{ marginBottom: 6 }}>Dados &amp; Backup Local</h2>
+            <h2 className="card-title" style={{ marginBottom: 6 }}>Backup dos seus dados</h2>
             <p className="card-subtitle" style={{ marginBottom: 14 }}>
-              Exporte seus treinos e check-ins ou restaure os dados de demonstração.
+              Exporte ou importe apenas os seus treinos, métricas e check-ins em JSON.
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadBackup}>
@@ -746,7 +719,7 @@ export function AdminPage({
                 className="btn btn-danger btn-sm"
                 onClick={() => {
                   onResetDemo();
-                  onToast('Dados de demonstração restaurados.');
+                  onToast('Seus dados foram restaurados para o padrão.');
                 }}
               >
                 <RotateCcw size={14} />
@@ -873,7 +846,8 @@ export function AdminPage({
               >
                 Cancelar
               </button>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" disabled={editBusy}>
+                {editBusy ? <Loader2 size={15} className="spin" /> : null}
                 Salvar alterações
               </button>
             </div>

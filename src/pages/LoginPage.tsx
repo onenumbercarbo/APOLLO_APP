@@ -1,80 +1,58 @@
 import { useState } from 'react';
 import {
-  CheckCircle2,
   Cloud,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Moon,
+  ShieldCheck,
   Sun,
   User,
 } from 'lucide-react';
-import type { SyncStatus } from '../hooks/useApolloStore';
+import { DEFAULT_APPS_SCRIPT_URL } from '../config';
+import type { ActionResult } from '../hooks/useApolloStore';
 import type { ThemeMode } from '../types/apollo';
 
 const APOLLO_LOGO = `${import.meta.env.BASE_URL}apollo-logo.png`;
 
 interface LoginPageProps {
   theme: ThemeMode;
-  appsScriptUrl: string;
-  appsScriptToken: string;
-  syncStatus: SyncStatus;
-  syncError: string | null;
+  serverUrl: string;
   onToggleTheme: () => void;
-  onLogin: (username: string, password: string) => { ok: boolean; error?: string };
-  onSyncPull: (
-    overrideUrl?: string,
-    overrideToken?: string,
-  ) => Promise<
-    | { ok: true; hasData: boolean; updatedAt?: string }
-    | { ok: false; message: string }
-  >;
+  onLogin: (username: string, password: string) => Promise<ActionResult>;
+  onSetServerUrl: (url: string) => void;
 }
 
 export function LoginPage({
   theme,
-  appsScriptUrl,
-  appsScriptToken,
-  syncStatus,
-  syncError,
+  serverUrl,
   onToggleTheme,
   onLogin,
-  onSyncPull,
+  onSetServerUrl,
 }: LoginPageProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [cloudOpen, setCloudOpen] = useState(false);
-  const [urlInput, setUrlInput] = useState(appsScriptUrl);
-  const [tokenInput, setTokenInput] = useState(appsScriptToken);
-  const [cloudMsg, setCloudMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [urlDraft, setUrlDraft] = useState(serverUrl);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = onLogin(username, password);
-    if (!res.ok) {
-      setError(res.error || 'Usuário ou senha inválidos.');
-    } else {
-      setError(null);
-      setPassword('');
-    }
-  };
-
-  const handleCloudConnect = async () => {
-    setCloudMsg(null);
-    const res = await onSyncPull(urlInput, tokenInput);
-    if (res.ok) {
-      setCloudMsg({
-        ok: true,
-        text: res.hasData
-          ? 'Dados e usuários sincronizados da nuvem! Agora você pode entrar.'
-          : 'Conectado ao servidor, mas ainda não há dados salvos na planilha.',
-      });
-    } else {
-      setCloudMsg({ ok: false, text: res.message });
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await onLogin(username, password);
+      if (!res.ok) {
+        setError(res.error || 'Usuário ou senha inválidos.');
+      } else {
+        setPassword('');
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -122,46 +100,15 @@ export function LoginPage({
         <h1 className="page-title" style={{ fontSize: '1.35rem', marginBottom: 4, textAlign: 'center' }}>
           Acesso ao Apollo
         </h1>
-        <p className="page-subtitle" style={{ marginBottom: 18, textAlign: 'center' }}>
+        <p className="page-subtitle" style={{ marginBottom: 16, textAlign: 'center' }}>
           Informe seu usuário e senha para entrar.
         </p>
 
-        {appsScriptUrl.trim() && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              marginBottom: 14,
-            }}
-          >
-            <span
-              className={`tag ${
-                syncStatus === 'synced'
-                  ? 'tag-accent'
-                  : syncStatus === 'error'
-                    ? ''
-                    : 'tag-teal'
-              }`}
-              style={
-                syncStatus === 'error'
-                  ? { color: 'var(--danger)', borderColor: 'rgba(248,113,113,0.4)' }
-                  : undefined
-              }
-            >
-              {syncStatus === 'syncing' ? (
-                <Loader2 size={12} className="spin" />
-              ) : syncStatus === 'synced' ? (
-                <CheckCircle2 size={12} />
-              ) : (
-                <Cloud size={12} />
-              )}
-              {syncStatus === 'syncing'
-                ? 'Sincronizando dados...'
-                : syncStatus === 'synced'
-                  ? 'Nuvem sincronizada'
-                  : syncStatus === 'error'
-                    ? syncError || 'Erro ao sincronizar'
-                    : 'Nuvem conectada'}
+        {serverUrl.trim() && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+            <span className="tag tag-accent">
+              <ShieldCheck size={12} />
+              Servidor conectado
             </span>
           </div>
         )}
@@ -223,72 +170,47 @@ export function LoginPage({
             </div>
           )}
 
-          <button type="submit" className="btn btn-primary btn-lg btn-full">
-            Entrar
+          <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={loading}>
+            {loading ? <Loader2 size={18} className="spin" /> : null}
+            {loading ? 'Entrando...' : 'Entrar'}
           </button>
         </form>
 
-        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm btn-full"
-            onClick={() => setCloudOpen((o) => !o)}
-          >
-            <Cloud size={14} />
-            {appsScriptUrl.trim()
-              ? 'Reconfigurar servidor na nuvem'
-              : 'Sincronizar dados de outro aparelho'}
-          </button>
+        {!DEFAULT_APPS_SCRIPT_URL && (
+          <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-full"
+              onClick={() => setShowServerConfig((v) => !v)}
+            >
+              <Cloud size={14} />
+              {serverUrl.trim() ? 'Alterar URL do servidor' : 'Conectar ao servidor Apps Script'}
+            </button>
 
-          {cloudOpen && (
-            <div className="form-stack" style={{ marginTop: 12 }}>
-              <div className="form-group">
-                <label htmlFor="login-gas-url" className="form-label">
-                  URL do Web App (/exec)
-                </label>
+            {showServerConfig && (
+              <div className="form-stack" style={{ marginTop: 10 }}>
                 <input
-                  id="login-gas-url"
                   type="url"
                   className="input"
                   placeholder="https://script.google.com/macros/s/.../exec"
-                  value={urlInput}
-                  onChange={(e) => setUrlInput(e.target.value)}
+                  value={urlDraft}
+                  onChange={(e) => setUrlDraft(e.target.value)}
                 />
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm btn-full"
+                  onClick={() => {
+                    onSetServerUrl(urlDraft.trim());
+                    setShowServerConfig(false);
+                    setError(null);
+                  }}
+                >
+                  Salvar URL do servidor
+                </button>
               </div>
-              <div className="form-group">
-                <label htmlFor="login-gas-token" className="form-label">
-                  Token de acesso (opcional)
-                </label>
-                <input
-                  id="login-gas-token"
-                  type="password"
-                  className="input"
-                  placeholder="APP_TOKEN"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                />
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm btn-full"
-                onClick={handleCloudConnect}
-                disabled={syncStatus === 'syncing' || !urlInput.trim()}
-              >
-                {syncStatus === 'syncing' ? (
-                  <Loader2 size={14} className="spin" />
-                ) : (
-                  <Cloud size={14} />
-                )}
-                Conectar e baixar dados
-              </button>
-              {cloudMsg && (
-                <div className={`alert ${cloudMsg.ok ? 'alert-success' : 'alert-danger'}`}>
-                  <span>{cloudMsg.text}</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

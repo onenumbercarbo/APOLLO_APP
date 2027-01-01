@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULT_APPS_SCRIPT_URL } from '../config';
 import { DEFAULT_PLAN, INITIAL_STATE } from '../data/initialState';
 import {
+  adminCreateUserViaServer,
+  adminDeleteUserViaServer,
+  adminToggleUserViaServer,
+  adminUpdateSettingsViaServer,
+  adminUpdateUserViaServer,
   consumeDeviceConnectParams,
-  loadStateFromAppsScript,
-  saveStateToAppsScript,
+  loginViaServer,
+  logoutViaServer,
+  resumeSessionViaServer,
+  saveUserDataViaServer,
 } from '../services/appsScriptService';
 import type {
   AdminSettings,
@@ -19,9 +27,11 @@ import type {
 } from '../types/apollo';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+export type ActionResult = { ok: boolean; error?: string };
 
 const STORAGE_KEY = 'apollo_app_state_v1';
 const LAST_ACTIVE_KEY = 'apollo_last_active_at';
+const SESSION_TOKEN_KEY = 'apollo_session_token';
 const SESSION_TIMEOUT_MS = 2 * 60 * 60 * 1000; // 2 horas
 
 function readLastActive(): number {
@@ -50,302 +60,346 @@ function clearLastActive() {
   }
 }
 
+function readSessionToken(): string {
+  try {
+    return localStorage.getItem(SESSION_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSessionToken(token: string) {
+  try {
+    localStorage.setItem(SESSION_TOKEN_KEY, token);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function clearSessionToken() {
+  try {
+    localStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function defaultSpaceFor(name: string, isInitialAdmin = false): UserDataSpace {
+  if (isInitialAdmin) {
+    return {
+      profile: { ...INITIAL_STATE.profile, name },
+      activePlan: DEFAULT_PLAN,
+      checkIns: INITIAL_STATE.checkIns,
+      sessions: INITIAL_STATE.sessions,
+      lastCheckInPromptDismissedAt: null,
+      nextDayIndex: 0,
+    };
+  }
+  return {
+    profile: {
+      name,
+      sex: 'masculino',
+      age: 25,
+      heightCm: 175,
+      weightKg: 75,
+      bodyFatPct: 18,
+      musclePct: 40,
+      goal: 'hipertrofia',
+      daysPerWeek: 4,
+      level: 'iniciante',
+    },
+    activePlan: DEFAULT_PLAN,
+    checkIns: [],
+    sessions: [],
+    lastCheckInPromptDismissedAt: null,
+    nextDayIndex: 0,
+  };
+}
+
 function extractSpace(s: Partial<ApolloState>): UserDataSpace {
   return {
     profile: { ...INITIAL_STATE.profile, ...s.profile },
     activePlan: s.activePlan ?? DEFAULT_PLAN,
-    checkIns: Array.isArray(s.checkIns) ? s.checkIns : INITIAL_STATE.checkIns,
-    sessions: Array.isArray(s.sessions) ? s.sessions : INITIAL_STATE.sessions,
+    checkIns: Array.isArray(s.checkIns) ? s.checkIns : [],
+    sessions: Array.isArray(s.sessions) ? s.sessions : [],
     lastCheckInPromptDismissedAt: s.lastCheckInPromptDismissedAt ?? null,
     nextDayIndex: typeof s.nextDayIndex === 'number' ? s.nextDayIndex : 0,
   };
 }
 
-function normalizeState(
-  parsed: Partial<ApolloState>,
-  forceLogout = false,
-): ApolloState {
-  const users: AppUserAccount[] =
-    Array.isArray(parsed.users) && parsed.users.length > 0
-      ? parsed.users.map((u) =>
-          u.role === 'admin' && !u.password
-            ? { ...u, password: 'apollo2026' }
-            : u,
-        )
-      : [
-          {
-            id: 'user-admin',
-            username: 'admin',
-            name: parsed.profile?.name || 'Administrador',
-            role: 'admin',
-            password: 'apollo2026',
-            createdAt: new Date().toISOString(),
-            active: true,
-          },
-        ];
-
-  const userDataById: Record<string, UserDataSpace> = {
-    ...(parsed.userDataById ?? {}),
-  };
-
-  const fallbackAdmin = users.find((u) => u.role === 'admin') ?? users[0];
-  if (!userDataById[fallbackAdmin.id]) {
-    userDataById[fallbackAdmin.id] = extractSpace(parsed);
-  }
-
-  users.forEach((u) => {
-    if (!userDataById[u.id]) {
-      userDataById[u.id] = {
-        profile: {
-          ...INITIAL_STATE.profile,
-          name: u.name,
-        },
-        activePlan: DEFAULT_PLAN,
-        checkIns: [],
-        sessions: [],
-        lastCheckInPromptDismissedAt: null,
-        nextDayIndex: 0,
-      };
-    }
-  });
-
-  const validCurrentId = forceLogout
-    ? null
-    : parsed.currentUserId === null
-      ? null
-      : users.some((u) => u.id === parsed.currentUserId && u.active)
-        ? (parsed.currentUserId as string)
-        : null;
-
-  const activeSpace = validCurrentId
-    ? userDataById[validCurrentId]
-    : userDataById[fallbackAdmin.id];
-
-  return {
-    ...INITIAL_STATE,
-    ...parsed,
-    ...activeSpace,
-    admin: { ...INITIAL_STATE.admin, ...parsed.admin },
-    users,
-    currentUserId: validCurrentId,
-    userDataById,
-  };
-}
-
-function loadState(): ApolloState {
+function loadInitialState(): ApolloState {
   const pairing = consumeDeviceConnectParams();
+  const baseUrl = pairing?.appsScriptUrl || DEFAULT_APPS_SCRIPT_URL;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      if (!pairing) return INITIAL_STATE;
       return {
         ...INITIAL_STATE,
+        currentUserId: null,
         admin: {
           ...INITIAL_STATE.admin,
-          ...(pairing.appsScriptUrl ? { appsScriptUrl: pairing.appsScriptUrl } : {}),
-          ...(pairing.appsScriptToken ? { appsScriptToken: pairing.appsScriptToken } : {}),
+          appsScriptUrl: baseUrl,
+          appsScriptToken: '',
         },
       };
     }
     const parsed = JSON.parse(raw) as Partial<ApolloState>;
+    const resolvedUrl =
+      pairing?.appsScriptUrl ||
+      DEFAULT_APPS_SCRIPT_URL ||
+      parsed.admin?.appsScriptUrl ||
+      '';
+    const isServerMode = Boolean(resolvedUrl.trim());
     const lastActive = readLastActive();
-    const isExpired =
-      !parsed.currentUserId ||
-      !lastActive ||
-      Date.now() - lastActive > SESSION_TIMEOUT_MS;
-    const next = normalizeState(parsed, isExpired);
-    if (pairing) {
-      next.admin = {
-        ...next.admin,
-        ...(pairing.appsScriptUrl ? { appsScriptUrl: pairing.appsScriptUrl } : {}),
-        ...(pairing.appsScriptToken ? { appsScriptToken: pairing.appsScriptToken } : {}),
+    const isExpired = !lastActive || Date.now() - lastActive > SESSION_TIMEOUT_MS;
+
+    if (isServerMode) {
+      // Em modo servidor, nunca mantém senhas locais e aguarda resume_session
+      return {
+        ...INITIAL_STATE,
+        ...extractSpace(parsed),
+        admin: {
+          ...INITIAL_STATE.admin,
+          ...parsed.admin,
+          appsScriptUrl: resolvedUrl,
+          appsScriptToken: '',
+        },
+        users: [],
+        userDataById: {},
+        currentUserId: null,
       };
     }
-    if (!isExpired && next.currentUserId) {
-      writeLastActive();
-    } else if (isExpired) {
-      clearLastActive();
+
+    const users: AppUserAccount[] =
+      Array.isArray(parsed.users) && parsed.users.length > 0
+        ? parsed.users.map((u) =>
+            u.role === 'admin' && !u.password ? { ...u, password: 'apollo2026' } : u,
+          )
+        : INITIAL_STATE.users;
+    const userDataById: Record<string, UserDataSpace> = { ...(parsed.userDataById ?? {}) };
+    const fallbackAdmin = users.find((u) => u.role === 'admin') ?? users[0];
+    if (!userDataById[fallbackAdmin.id]) {
+      userDataById[fallbackAdmin.id] = extractSpace(parsed);
     }
-    return next;
+    const validCurrentId =
+      !isExpired &&
+      parsed.currentUserId &&
+      users.some((u) => u.id === parsed.currentUserId && u.active)
+        ? parsed.currentUserId
+        : null;
+    if (isExpired) clearLastActive();
+    else if (validCurrentId) writeLastActive();
+
+    const activeSpace = validCurrentId
+      ? userDataById[validCurrentId] ?? defaultSpaceFor(fallbackAdmin.name, true)
+      : userDataById[fallbackAdmin.id];
+
+    return {
+      ...INITIAL_STATE,
+      ...activeSpace,
+      admin: {
+        ...INITIAL_STATE.admin,
+        ...parsed.admin,
+        appsScriptUrl: '',
+        appsScriptToken: '',
+      },
+      users,
+      currentUserId: validCurrentId,
+      userDataById,
+    };
   } catch {
-    return INITIAL_STATE;
+    return {
+      ...INITIAL_STATE,
+      currentUserId: null,
+      admin: {
+        ...INITIAL_STATE.admin,
+        appsScriptUrl: baseUrl,
+        appsScriptToken: '',
+      },
+    };
   }
 }
 
 export function useApolloStore() {
-  const [state, setState] = useState<ApolloState>(loadState);
+  const [state, setState] = useState<ApolloState>(loadInitialState);
+  const [sessionToken, setSessionToken] = useState<string>(() => readSessionToken());
+  const [sessionUser, setSessionUser] = useState<AppUserAccount | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const initialPullDoneRef = useRef(false);
-  const lastPushedPayloadRef = useRef<string>('');
-  const pulledUrlRef = useRef<string>('');
+  const lastSavedFingerprintRef = useRef<string>('');
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const applyRemoteState = useCallback((remote: Partial<ApolloState>) => {
-    setState((prev) => {
-      const merged = normalizeState(
-        {
-          ...prev,
-          ...remote,
-          currentUserId: prev.currentUserId,
-          admin: {
-            ...prev.admin,
-            ...remote.admin,
-            apiKey: prev.admin.apiKey,
-            appsScriptUrl: prev.admin.appsScriptUrl,
-            appsScriptToken: prev.admin.appsScriptToken,
-          },
-        },
-        prev.currentUserId === null,
-      );
-      lastPushedPayloadRef.current = JSON.stringify({
-        users: merged.users,
-        userDataById: merged.userDataById,
-        activePlan: merged.activePlan,
-        checkIns: merged.checkIns,
-        sessions: merged.sessions,
-        theme: merged.admin.theme,
-        selectedModel: merged.admin.selectedModel,
-        checkInIntervalDays: merged.admin.checkInIntervalDays,
-      });
-      return merged;
-    });
-  }, []);
+  const serverUrl = (DEFAULT_APPS_SCRIPT_URL || state.admin.appsScriptUrl).trim();
+  const isServerMode = Boolean(serverUrl);
 
-  const syncPullNow = useCallback(
-    async (overrideUrl?: string, overrideToken?: string) => {
-      const url = (overrideUrl ?? stateRef.current.admin.appsScriptUrl).trim();
-      const token = (overrideToken ?? stateRef.current.admin.appsScriptToken).trim();
-      if (!url) {
-        return { ok: false as const, message: 'URL do Apps Script não configurada.' };
-      }
-      setSyncStatus('syncing');
-      setSyncError(null);
-      try {
-        const res = await loadStateFromAppsScript(url, token);
-        if (overrideUrl !== undefined || overrideToken !== undefined) {
-          setState((prev) => ({
-            ...prev,
-            admin: {
-              ...prev.admin,
-              appsScriptUrl: url,
-              appsScriptToken: token,
-            },
-          }));
-        }
-        if (res.state) {
-          applyRemoteState(res.state);
-          setLastSyncAt(res.updatedAt || new Date().toISOString());
-          setSyncStatus('synced');
-          initialPullDoneRef.current = true;
-          pulledUrlRef.current = url;
-          return { ok: true as const, hasData: true, updatedAt: res.updatedAt };
-        }
-        setSyncStatus('idle');
-        initialPullDoneRef.current = true;
-        pulledUrlRef.current = url;
-        return { ok: true as const, hasData: false };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Erro ao sincronizar da nuvem.';
-        setSyncStatus('error');
-        setSyncError(msg);
-        initialPullDoneRef.current = true;
-        return { ok: false as const, message: msg };
-      }
-    },
-    [applyRemoteState],
-  );
+  const currentUser: AppUserAccount | null = isServerMode
+    ? sessionUser
+    : state.users.find((u) => u.id === state.currentUserId) ?? null;
 
+  const isAdmin = currentUser?.role === 'admin';
+
+  // Persiste estado (em modo servidor, NÃO grava lista de usuários nem senhas no localStorage)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const toStore: Partial<ApolloState> = isServerMode
+        ? {
+            admin: {
+              ...state.admin,
+              apiKey: state.admin.apiKey,
+              appsScriptUrl: DEFAULT_APPS_SCRIPT_URL ? '' : state.admin.appsScriptUrl,
+              appsScriptToken: '',
+            },
+            profile: state.profile,
+            activePlan: state.activePlan,
+            checkIns: state.checkIns,
+            sessions: state.sessions,
+            lastCheckInPromptDismissedAt: state.lastCheckInPromptDismissedAt,
+            nextDayIndex: state.nextDayIndex,
+          }
+        : state;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
     } catch {
       // Ignore storage quota errors
     }
-  }, [state]);
+  }, [state, isServerMode]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.admin.theme);
   }, [state.admin.theme]);
 
-  // Pull automático da nuvem ao abrir o app ou configurar o Apps Script
+  const applyServerSession = useCallback(
+    (
+      user: AppUserAccount,
+      userData: UserDataSpace | null,
+      settings: { selectedModel?: ApolloState['admin']['selectedModel']; checkInIntervalDays?: number },
+      users?: AppUserAccount[],
+    ) => {
+      const space = userData
+        ? {
+            profile: { ...INITIAL_STATE.profile, ...userData.profile, name: user.name },
+            activePlan: userData.activePlan ?? DEFAULT_PLAN,
+            checkIns: Array.isArray(userData.checkIns) ? userData.checkIns : [],
+            sessions: Array.isArray(userData.sessions) ? userData.sessions : [],
+            lastCheckInPromptDismissedAt: userData.lastCheckInPromptDismissedAt ?? null,
+            nextDayIndex: typeof userData.nextDayIndex === 'number' ? userData.nextDayIndex : 0,
+          }
+        : defaultSpaceFor(user.name, user.role === 'admin');
+
+      lastSavedFingerprintRef.current = JSON.stringify(space);
+      setSessionUser(user);
+      setState((prev) => ({
+        ...prev,
+        ...space,
+        currentUserId: user.id,
+        users: user.role === 'admin' && Array.isArray(users) ? users : [],
+        userDataById: {},
+        admin: {
+          ...prev.admin,
+          selectedModel: settings.selectedModel ?? prev.admin.selectedModel,
+          checkInIntervalDays: settings.checkInIntervalDays ?? prev.admin.checkInIntervalDays,
+        },
+      }));
+    },
+    [],
+  );
+
+  // Restaura sessão válida no servidor ao abrir/recarregar o site (dentro de 2 horas)
   useEffect(() => {
-    const url = state.admin.appsScriptUrl.trim();
-    const token = state.admin.appsScriptToken.trim();
-    if (!url) {
-      initialPullDoneRef.current = false;
-      pulledUrlRef.current = '';
+    if (!isServerMode) {
+      setAuthReady(true);
       return;
     }
-    const key = `${url}|${token}`;
-    if (pulledUrlRef.current === key) return;
-    const timer = window.setTimeout(() => {
-      pulledUrlRef.current = key;
-      void syncPullNow(url, token);
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [state.admin.appsScriptUrl, state.admin.appsScriptToken, syncPullNow]);
+    const token = readSessionToken();
+    const lastActive = readLastActive();
+    if (!token || !lastActive || Date.now() - lastActive > SESSION_TIMEOUT_MS) {
+      clearSessionToken();
+      clearLastActive();
+      setSessionToken('');
+      setSessionUser(null);
+      setAuthReady(true);
+      return;
+    }
 
-  // Push automático (debounce 2s) quando houver alterações locais enquanto logado
+    let cancelled = false;
+    setSyncStatus('syncing');
+    resumeSessionViaServer(serverUrl, token)
+      .then((res) => {
+        if (cancelled) return;
+        writeLastActive();
+        setSessionToken(token);
+        applyServerSession(res.user, res.userData, res.settings, res.users);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatus('synced');
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearSessionToken();
+        clearLastActive();
+        setSessionToken('');
+        setSessionUser(null);
+        setSyncStatus('idle');
+        setAuthReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isServerMode, serverUrl, applyServerSession]);
+
+  // Auto-save apenas dos dados do próprio usuário no servidor (debounce 1.5s)
   useEffect(() => {
-    const url = state.admin.appsScriptUrl.trim();
-    if (!url || !state.currentUserId || !initialPullDoneRef.current) return;
+    if (!isServerMode || !sessionUser || !sessionToken || !authReady) return;
 
-    const fingerprint = JSON.stringify({
-      users: state.users,
-      userDataById: state.userDataById,
+    const space: UserDataSpace = {
+      profile: state.profile,
       activePlan: state.activePlan,
       checkIns: state.checkIns,
       sessions: state.sessions,
-      theme: state.admin.theme,
-      selectedModel: state.admin.selectedModel,
-      checkInIntervalDays: state.admin.checkInIntervalDays,
-    });
-
-    if (fingerprint === lastPushedPayloadRef.current) return;
+      lastCheckInPromptDismissedAt: state.lastCheckInPromptDismissedAt,
+      nextDayIndex: state.nextDayIndex,
+    };
+    const fingerprint = JSON.stringify(space);
+    if (fingerprint === lastSavedFingerprintRef.current) return;
 
     const timer = window.setTimeout(async () => {
       setSyncStatus('syncing');
       setSyncError(null);
       try {
-        const res = await saveStateToAppsScript(
-          url,
-          state.admin.appsScriptToken,
-          stateRef.current,
-        );
-        lastPushedPayloadRef.current = fingerprint;
+        const res = await saveUserDataViaServer(serverUrl, sessionToken, space);
+        lastSavedFingerprintRef.current = fingerprint;
         setLastSyncAt(res.updatedAt);
         setSyncStatus('synced');
+        writeLastActive();
       } catch (err) {
         setSyncStatus('error');
-        setSyncError(
-          err instanceof Error ? err.message : 'Falha ao salvar na nuvem.',
-        );
+        setSyncError(err instanceof Error ? err.message : 'Erro ao salvar na nuvem.');
       }
-    }, 2000);
+    }, 1500);
 
     return () => window.clearTimeout(timer);
   }, [
-    state.admin.appsScriptUrl,
-    state.admin.appsScriptToken,
-    state.admin.theme,
-    state.admin.selectedModel,
-    state.admin.checkInIntervalDays,
-    state.currentUserId,
-    state.users,
-    state.userDataById,
+    isServerMode,
+    serverUrl,
+    sessionToken,
+    sessionUser,
+    authReady,
+    state.profile,
     state.activePlan,
     state.checkIns,
     state.sessions,
+    state.lastCheckInPromptDismissedAt,
+    state.nextDayIndex,
   ]);
 
-  // Mantém a sessão ativa enquanto o app é usado e desloga após 2h sem acesso/atividade
+  // Expiração local após 2 horas sem uso/acesso
   useEffect(() => {
-    if (!state.currentUserId) return;
-
+    if (!currentUser) return;
     let lastRecorded = readLastActive() || Date.now();
     writeLastActive(lastRecorded);
 
@@ -353,7 +407,10 @@ export function useApolloStore() {
       const stored = readLastActive();
       if (!stored || Date.now() - stored > SESSION_TIMEOUT_MS) {
         clearLastActive();
-        setState((prev) => ({ ...prev, currentUserId: null }));
+        clearSessionToken();
+        setSessionToken('');
+        setSessionUser(null);
+        setState((prev) => ({ ...prev, currentUserId: null, users: [] }));
         return true;
       }
       return false;
@@ -368,12 +425,11 @@ export function useApolloStore() {
       }
     };
 
-    const handleVisibility = () => {
+    const onVis = () => {
       if (document.visibilityState === 'visible') {
         if (!expireIfNeeded()) {
-          const now = Date.now();
-          lastRecorded = now;
-          writeLastActive(now);
+          lastRecorded = Date.now();
+          writeLastActive(lastRecorded);
         }
       } else {
         writeLastActive(Date.now());
@@ -385,8 +441,8 @@ export function useApolloStore() {
     window.addEventListener('keydown', touch, { passive: true });
     window.addEventListener('scroll', touch, { passive: true });
     window.addEventListener('touchstart', touch, { passive: true });
-    window.addEventListener('focus', handleVisibility);
-    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', onVis);
+    document.addEventListener('visibilitychange', onVis);
 
     return () => {
       window.clearInterval(interval);
@@ -394,25 +450,20 @@ export function useApolloStore() {
       window.removeEventListener('keydown', touch);
       window.removeEventListener('scroll', touch);
       window.removeEventListener('touchstart', touch);
-      window.removeEventListener('focus', handleVisibility);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', onVis);
+      document.removeEventListener('visibilitychange', onVis);
     };
-  }, [state.currentUserId]);
+  }, [currentUser]);
 
-  const currentUser: AppUserAccount | null =
-    state.users.find((u) => u.id === state.currentUserId) ?? null;
-
-  const isAdmin = currentUser?.role === 'admin';
-
-  const updateCurrentSpace = (
-    updater: (space: UserDataSpace) => UserDataSpace,
-  ) => {
+  const updateCurrentSpace = (updater: (space: UserDataSpace) => UserDataSpace) => {
     setState((prev) => {
+      const currentSpace = extractSpace(prev);
+      const nextSpace = updater(currentSpace);
+      if (isServerMode) {
+        return { ...prev, ...nextSpace };
+      }
       const uid = prev.currentUserId;
       if (!uid) return prev;
-      const currentSpace: UserDataSpace =
-        prev.userDataById[uid] ?? extractSpace(prev);
-      const nextSpace = updater(currentSpace);
       return {
         ...prev,
         ...nextSpace,
@@ -428,10 +479,7 @@ export function useApolloStore() {
   };
 
   const setTheme = (theme: ThemeMode) => {
-    setState((prev) => ({
-      ...prev,
-      admin: { ...prev.admin, theme },
-    }));
+    setState((prev) => ({ ...prev, admin: { ...prev.admin, theme } }));
   };
 
   const toggleTheme = () => {
@@ -450,14 +498,23 @@ export function useApolloStore() {
       ...prev,
       admin: { ...prev.admin, ...patch },
     }));
+    if (
+      isServerMode &&
+      isAdmin &&
+      sessionToken &&
+      (patch.selectedModel !== undefined || patch.checkInIntervalDays !== undefined)
+    ) {
+      void adminUpdateSettingsViaServer(serverUrl, sessionToken, {
+        selectedModel: patch.selectedModel,
+        checkInIntervalDays: patch.checkInIntervalDays,
+      }).catch(() => {
+        // Admin verá o erro se recarregar ou testar
+      });
+    }
   };
 
   const saveWorkoutPlan = (plan: WorkoutPlan) => {
-    updateCurrentSpace((space) => ({
-      ...space,
-      activePlan: plan,
-      nextDayIndex: 0,
-    }));
+    updateCurrentSpace((space) => ({ ...space, activePlan: plan, nextDayIndex: 0 }));
   };
 
   const addBodyCheckIn = (input: Omit<BodyCheckIn, 'id' | 'date'>) => {
@@ -510,151 +567,88 @@ export function useApolloStore() {
     return fallback;
   };
 
-  // Multi-user management
-  const loginUser = (username: string, password: string): { ok: boolean; error?: string } => {
+  const loginUser = async (username: string, password: string): Promise<ActionResult> => {
+    if (isServerMode) {
+      try {
+        setSyncStatus('syncing');
+        const res = await loginViaServer(serverUrl, username, password);
+        if (res.sessionToken) {
+          writeSessionToken(res.sessionToken);
+          setSessionToken(res.sessionToken);
+        }
+        writeLastActive();
+        applyServerSession(res.user, res.userData, res.settings, res.users);
+        setLastSyncAt(new Date().toISOString());
+        setSyncStatus('synced');
+        return { ok: true };
+      } catch (err) {
+        setSyncStatus('idle');
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Usuário ou senha inválidos.',
+        };
+      }
+    }
+
+    // Modo demo local (sem servidor configurado)
     const clean = username.trim().toLowerCase();
     const found = state.users.find(
       (u) => u.username.toLowerCase() === clean || u.id === username,
     );
-    if (!found) return { ok: false, error: 'Usuário ou senha inválidos.' };
-    if (!found.active) return { ok: false, error: 'Este usuário está desativado.' };
+    if (!found || !found.active) {
+      return { ok: false, error: 'Usuário ou senha inválidos.' };
+    }
     if (found.password && found.password !== password) {
       return { ok: false, error: 'Usuário ou senha inválidos.' };
     }
     writeLastActive();
     setState((prev) => {
-      const space = prev.userDataById[found.id] ?? {
-        profile: { ...INITIAL_STATE.profile, name: found.name },
-        activePlan: DEFAULT_PLAN,
-        checkIns: [],
-        sessions: [],
-        lastCheckInPromptDismissedAt: null,
-        nextDayIndex: 0,
-      };
+      const space = prev.userDataById[found.id] ?? defaultSpaceFor(found.name, false);
       return {
         ...prev,
         ...space,
         currentUserId: found.id,
-        userDataById: {
-          ...prev.userDataById,
-          [found.id]: space,
-        },
+        userDataById: { ...prev.userDataById, [found.id]: space },
       };
     });
-    return { ok: true };
-  };
-
-  const updateUserPassword = (
-    userId: string,
-    newPassword: string,
-  ): { ok: boolean; error?: string } => {
-    const clean = newPassword.trim();
-    if (clean.length < 4) {
-      return { ok: false, error: 'A senha deve ter pelo menos 4 caracteres.' };
-    }
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.map((u) =>
-        u.id === userId ? { ...u, password: clean } : u,
-      ),
-    }));
-    return { ok: true };
-  };
-
-  const updateUser = (input: {
-    userId: string;
-    name: string;
-    username: string;
-    password?: string;
-    role: UserRole;
-  }): { ok: boolean; error?: string } => {
-    const target = state.users.find((u) => u.id === input.userId);
-    if (!target) return { ok: false, error: 'Usuário não encontrado.' };
-
-    const name = input.name.trim();
-    const username = input.username.trim().toLowerCase().replace(/\s+/g, '');
-    if (!name || !username) {
-      return { ok: false, error: 'Informe nome e usuário (login).' };
-    }
-
-    if (
-      state.users.some(
-        (u) => u.id !== input.userId && u.username.toLowerCase() === username,
-      )
-    ) {
-      return { ok: false, error: 'Já existe outro usuário com este login.' };
-    }
-
-    const nextPwdRaw = (input.password ?? '').trim();
-    if (nextPwdRaw && nextPwdRaw.length < 4) {
-      return { ok: false, error: 'A nova senha deve ter pelo menos 4 caracteres.' };
-    }
-
-    const adminCount = state.users.filter((u) => u.role === 'admin').length;
-    if (target.role === 'admin' && input.role !== 'admin' && adminCount <= 1) {
-      return { ok: false, error: 'O app precisa ter pelo menos 1 administrador.' };
-    }
-    if (target.id === state.currentUserId && input.role !== 'admin') {
-      return { ok: false, error: 'Você não pode remover seu próprio acesso Admin.' };
-    }
-
-    setState((prev) => {
-      const nextUsers = prev.users.map((u) =>
-        u.id === input.userId
-          ? {
-              ...u,
-              name,
-              username,
-              role: input.role,
-              password: nextPwdRaw ? nextPwdRaw : u.password,
-            }
-          : u,
-      );
-
-      const existingSpace = prev.userDataById[input.userId];
-      const nextUserData = existingSpace
-        ? {
-            ...prev.userDataById,
-            [input.userId]: {
-              ...existingSpace,
-              profile: {
-                ...existingSpace.profile,
-                name,
-              },
-            },
-          }
-        : prev.userDataById;
-
-      return {
-        ...prev,
-        users: nextUsers,
-        userDataById: nextUserData,
-        profile:
-          prev.currentUserId === input.userId
-            ? { ...prev.profile, name }
-            : prev.profile,
-      };
-    });
-
     return { ok: true };
   };
 
   const logoutUser = () => {
+    if (isServerMode && sessionToken) {
+      void logoutViaServer(serverUrl, sessionToken);
+    }
+    clearSessionToken();
     clearLastActive();
-    setState((prev) => ({ ...prev, currentUserId: null }));
+    setSessionToken('');
+    setSessionUser(null);
+    setState((prev) => ({
+      ...prev,
+      currentUserId: null,
+      ...(isServerMode ? { users: [], userDataById: {} } : {}),
+    }));
   };
 
-  const addUser = (input: {
+  const addUser = async (input: {
     name: string;
     username: string;
     password: string;
     role: UserRole;
-  }): { ok: boolean; error?: string } => {
+  }): Promise<ActionResult> => {
+    if (isServerMode) {
+      if (!sessionToken) return { ok: false, error: 'Sessão inválida.' };
+      try {
+        const users = await adminCreateUserViaServer(serverUrl, sessionToken, input);
+        setState((prev) => ({ ...prev, users }));
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Erro ao criar usuário.' };
+      }
+    }
+
     const name = input.name.trim();
     const username = input.username.trim().toLowerCase().replace(/\s+/g, '');
-    if (!name || !username) {
-      return { ok: false, error: 'Informe nome e usuário (login).' };
-    }
+    if (!name || !username) return { ok: false, error: 'Informe nome e usuário (login).' };
     if (state.users.some((u) => u.username.toLowerCase() === username)) {
       return { ok: false, error: 'Já existe um usuário com este login.' };
     }
@@ -665,55 +659,121 @@ export function useApolloStore() {
       name,
       role: input.role,
       password: input.password.trim(),
+      hasPassword: Boolean(input.password.trim()),
       createdAt: new Date().toISOString(),
       active: true,
-    };
-    const newSpace: UserDataSpace = {
-      profile: {
-        name,
-        sex: 'masculino',
-        age: 25,
-        heightCm: 175,
-        weightKg: 75,
-        bodyFatPct: 18,
-        musclePct: 40,
-        goal: 'hipertrofia',
-        daysPerWeek: 4,
-        level: 'iniciante',
-      },
-      activePlan: DEFAULT_PLAN,
-      checkIns: [],
-      sessions: [],
-      lastCheckInPromptDismissedAt: null,
-      nextDayIndex: 0,
     };
     setState((prev) => ({
       ...prev,
       users: [...prev.users, newUser],
-      userDataById: {
-        ...prev.userDataById,
-        [id]: newSpace,
-      },
+      userDataById: { ...prev.userDataById, [id]: defaultSpaceFor(name, false) },
     }));
     return { ok: true };
   };
 
-  const toggleUserActive = (userId: string): { ok: boolean; error?: string } => {
-    const target = state.users.find((u) => u.id === userId);
+  const updateUser = async (input: {
+    userId: string;
+    name: string;
+    username: string;
+    password?: string;
+    role: UserRole;
+  }): Promise<ActionResult> => {
+    if (isServerMode) {
+      if (!sessionToken) return { ok: false, error: 'Sessão inválida.' };
+      try {
+        const users = await adminUpdateUserViaServer(serverUrl, sessionToken, input);
+        setState((prev) => ({
+          ...prev,
+          users,
+          profile:
+            sessionUser?.id === input.userId
+              ? { ...prev.profile, name: input.name.trim() }
+              : prev.profile,
+        }));
+        if (sessionUser?.id === input.userId) {
+          setSessionUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  name: input.name.trim(),
+                  username: input.username.trim().toLowerCase().replace(/\s+/g, ''),
+                }
+              : prev,
+          );
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Erro ao atualizar usuário.' };
+      }
+    }
+
+    const target = state.users.find((u) => u.id === input.userId);
     if (!target) return { ok: false, error: 'Usuário não encontrado.' };
-    if (target.id === state.currentUserId) {
-      return { ok: false, error: 'Você não pode desativar o usuário conectado.' };
+    const name = input.name.trim();
+    const username = input.username.trim().toLowerCase().replace(/\s+/g, '');
+    if (!name || !username) return { ok: false, error: 'Informe nome e usuário (login).' };
+    if (state.users.some((u) => u.id !== input.userId && u.username.toLowerCase() === username)) {
+      return { ok: false, error: 'Já existe outro usuário com este login.' };
+    }
+    const nextPwdRaw = (input.password ?? '').trim();
+    if (nextPwdRaw && nextPwdRaw.length < 4) {
+      return { ok: false, error: 'A nova senha deve ter pelo menos 4 caracteres.' };
+    }
+    const adminCount = state.users.filter((u) => u.role === 'admin').length;
+    if (target.role === 'admin' && input.role !== 'admin' && adminCount <= 1) {
+      return { ok: false, error: 'O app precisa ter pelo menos 1 administrador.' };
     }
     setState((prev) => ({
       ...prev,
       users: prev.users.map((u) =>
-        u.id === userId ? { ...u, active: !u.active } : u,
+        u.id === input.userId
+          ? {
+              ...u,
+              name,
+              username,
+              role: input.role,
+              password: nextPwdRaw ? nextPwdRaw : u.password,
+              hasPassword: Boolean(nextPwdRaw ? nextPwdRaw : u.password),
+            }
+          : u,
       ),
+      profile: prev.currentUserId === input.userId ? { ...prev.profile, name } : prev.profile,
     }));
     return { ok: true };
   };
 
-  const deleteUser = (userId: string): { ok: boolean; error?: string } => {
+  const toggleUserActive = async (userId: string): Promise<ActionResult> => {
+    if (isServerMode) {
+      if (!sessionToken) return { ok: false, error: 'Sessão inválida.' };
+      try {
+        const users = await adminToggleUserViaServer(serverUrl, sessionToken, userId);
+        setState((prev) => ({ ...prev, users }));
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Erro ao alterar status.' };
+      }
+    }
+    if (userId === state.currentUserId) {
+      return { ok: false, error: 'Você não pode desativar o usuário conectado.' };
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === userId ? { ...u, active: !u.active } : u)),
+    }));
+    return { ok: true };
+  };
+
+  const deleteUser = async (userId: string): Promise<ActionResult> => {
+    if (isServerMode) {
+      if (!sessionToken) return { ok: false, error: 'Sessão inválida.' };
+      try {
+        const users = await adminDeleteUserViaServer(serverUrl, sessionToken, userId);
+        setState((prev) => ({ ...prev, users }));
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Erro ao excluir usuário.' };
+      }
+    }
     const target = state.users.find((u) => u.id === userId);
     if (!target) return { ok: false, error: 'Usuário não encontrado.' };
     if (target.id === state.currentUserId) {
@@ -726,67 +786,69 @@ export function useApolloStore() {
     setState((prev) => {
       const nextMap = { ...prev.userDataById };
       delete nextMap[userId];
-      return {
-        ...prev,
-        users: prev.users.filter((u) => u.id !== userId),
-        userDataById: nextMap,
-      };
+      return { ...prev, users: prev.users.filter((u) => u.id !== userId), userDataById: nextMap };
     });
     return { ok: true };
   };
 
+  const forceSaveNow = async (): Promise<ActionResult> => {
+    if (!isServerMode || !sessionToken) {
+      return { ok: false, error: 'Servidor não conectado.' };
+    }
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const space = extractSpace(stateRef.current);
+      const res = await saveUserDataViaServer(serverUrl, sessionToken, space);
+      lastSavedFingerprintRef.current = JSON.stringify(space);
+      setLastSyncAt(res.updatedAt);
+      setSyncStatus('synced');
+      return { ok: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao salvar na nuvem.';
+      setSyncStatus('error');
+      setSyncError(msg);
+      return { ok: false, error: msg };
+    }
+  };
+
   const exportData = (): string => {
     const safeClone = {
-      ...state,
-      admin: { ...state.admin, apiKey: '', appsScriptToken: '' },
+      profile: state.profile,
+      activePlan: state.activePlan,
+      checkIns: state.checkIns,
+      sessions: state.sessions,
+      nextDayIndex: state.nextDayIndex,
     };
     return JSON.stringify(safeClone, null, 2);
   };
 
   const importData = (json: string): boolean => {
     try {
-      const parsed = JSON.parse(json) as Partial<ApolloState>;
+      const parsed = JSON.parse(json) as Partial<UserDataSpace>;
       if (!parsed.profile || !parsed.activePlan) return false;
-      setState((prev) =>
-        normalizeState({
-          ...parsed,
-          admin: {
-            ...prev.admin,
-            ...parsed.admin,
-            apiKey: prev.admin.apiKey,
-            appsScriptUrl: prev.admin.appsScriptUrl,
-            appsScriptToken: prev.admin.appsScriptToken,
-          },
-        }),
-      );
+      updateCurrentSpace(() => ({
+        profile: { ...INITIAL_STATE.profile, ...parsed.profile },
+        activePlan: parsed.activePlan ?? DEFAULT_PLAN,
+        checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : [],
+        sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+        lastCheckInPromptDismissedAt: parsed.lastCheckInPromptDismissedAt ?? null,
+        nextDayIndex: typeof parsed.nextDayIndex === 'number' ? parsed.nextDayIndex : 0,
+      }));
       return true;
     } catch {
       return false;
     }
   };
 
-  const replaceSyncedState = (remote: Partial<ApolloState>) => {
-    applyRemoteState(remote);
-  };
-
   const resetDemoData = () => {
-    setState((prev) => ({
-      ...INITIAL_STATE,
-      admin: {
-        ...INITIAL_STATE.admin,
-        apiKey: prev.admin.apiKey,
-        theme: prev.admin.theme,
-        appsScriptUrl: prev.admin.appsScriptUrl,
-        appsScriptToken: prev.admin.appsScriptToken,
-      },
-    }));
+    updateCurrentSpace(() => defaultSpaceFor(currentUser?.name || 'Usuário', isAdmin));
   };
 
   const isCheckInDue = (() => {
     const lastCheckIn = state.checkIns[state.checkIns.length - 1];
     if (!lastCheckIn) return true;
-    const daysSinceLast =
-      (Date.now() - new Date(lastCheckIn.date).getTime()) / 86400000;
+    const daysSinceLast = (Date.now() - new Date(lastCheckIn.date).getTime()) / 86400000;
     if (daysSinceLast < state.admin.checkInIntervalDays) return false;
     if (state.lastCheckInPromptDismissedAt) {
       const daysSinceDismiss =
@@ -800,10 +862,13 @@ export function useApolloStore() {
     state,
     currentUser,
     isAdmin,
+    authReady,
+    isServerMode,
+    serverUrl,
+    sessionToken,
     syncStatus,
     lastSyncAt,
     syncError,
-    syncPullNow,
     setTheme,
     toggleTheme,
     updateProfile,
@@ -816,13 +881,12 @@ export function useApolloStore() {
     loginUser,
     logoutUser,
     addUser,
+    updateUser,
     toggleUserActive,
     deleteUser,
-    updateUser,
-    updateUserPassword,
+    forceSaveNow,
     exportData,
     importData,
-    replaceSyncedState,
     resetDemoData,
     isCheckInDue,
   };

@@ -1,23 +1,30 @@
-# Configuração do Back-end Apollo no Google Apps Script
+# Configuração Segura do Back-end Apollo (Google Apps Script)
 
-Este script permite manter o **Apollo** abrindo no GitHub Pages (`https://onenumbercarbo.github.io/APOLLO_APP/`) enquanto:
-- **Protege sua `GEMINI_API_KEY`** no servidor do Google (sem expor no navegador ou no GitHub).
-- **Salva seus dados na nuvem** em uma planilha do Google Sheets (abas `Estado`, `CheckIns` e `Sessoes`).
+Com esta versão, **qualquer usuário abre o link normal do Apollo (`https://onenumbercarbo.github.io/APOLLO_APP/`) em qualquer celular** e digita apenas o próprio usuário e senha — sem configurar nada no aparelho e sem expor nenhuma chave!
 
-## Passo a passo (3 minutos)
+## Como funciona a segurança
+- **Senhas protegidas com Salt + SHA-256** na aba `Usuarios` (nunca trafegam de volta para o navegador).
+- **Sessão individual de 2 horas** (token aleatório gravado como hash na aba `SessoesAuth`).
+- **Isolamento total:** cada usuário comum recebe apenas os **próprios** treinos, cargas e check-ins.
+- **Rotas de Admin bloqueadas no servidor:** somente contas com `role = admin` conseguem criar/editar/excluir usuários ou mudar o modelo Gemini.
+- **`GEMINI_API_KEY` oculta no servidor** (nunca aparece no GitHub nem no navegador).
 
-1. Crie uma nova planilha no Google Sheets (ex.: **Apollo — Dados**).
-2. No menu da planilha, clique em **Extensões → Apps Script**.
-3. Apague o código inicial e cole todo o conteúdo do arquivo [`Code.gs`](./Code.gs). Salve (`Ctrl+S`).
-4. Clique em **Configurações do projeto** (ícone de engrenagem à esquerda) → **Propriedades do script** → **Adicionar propriedade**:
-   - `GEMINI_API_KEY` → sua chave da API Gemini (do Google AI Studio).
-   - `APP_TOKEN` *(opcional, recomendado)* → uma senha curta para proteger seu Web App.
-5. Clique em **Implantar → Nova implantação**:
-   - Tipo: **App da Web**
+## Passo a passo
+
+1. No Google Sheets vinculado ao Apollo, clique em **Extensões → Apps Script**.
+2. Substitua todo o conteúdo de `Code.gs` pelo arquivo [`apps-script/Code.gs`](./Code.gs) e salve.
+3. Em **Configurações do projeto → Propriedades do script**, configure:
+   - `GEMINI_API_KEY` *(obrigatória para gerar treinos via IA)* → sua chave do Google AI Studio.
+   - `ADMIN_USERNAME` *(opcional, padrão `admin`)*
+   - `ADMIN_PASSWORD` *(recomendado!)* → senha inicial do administrador caso a aba `Usuarios` ainda esteja vazia.
+   - *(O antigo `APP_TOKEN` não é mais necessário nesta arquitetura — a proteção agora é por login/senha individual).*
+4. Clique em **Implantar → Gerenciar implantações → Editar (lápis) → Nova versão → Implantar**:
    - Executar como: **Eu**
    - Quem pode acessar: **Qualquer pessoa**
-   - Clique em **Implantar** e autorize as permissões.
-6. Copie a **URL do app da Web** (terminada em `/exec`).
-7. No **Apollo** (GitHub Pages), abra a aba **Admin**, cole a URL (e o `APP_TOKEN`, se definiu) e clique em **Testar conexão**.
+   *(Na primeira vez, clique em Nova implantação → App da Web e copie a URL terminada em `/exec`).*
+5. No repositório GitHub (`APOLLO_APP`), acesse **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+   - Name: `VITE_APPS_SCRIPT_URL`
+   - Value: sua URL terminada em `/exec`
+6. Re-execute o workflow **Deploy Apollo to GitHub Pages** (ou faça qualquer push na `main`).
 
-Pronto! Agora você pode usar **Enviar para nuvem**, **Baixar da nuvem** e gerar treinos com IA usando a chave protegida no Apps Script.
+Pronto! A partir daí todos os usuários entram direto pelo link principal com os próprios dados sincronizados em qualquer dispositivo.

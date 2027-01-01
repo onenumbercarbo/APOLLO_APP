@@ -10,7 +10,7 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { generateWorkoutViaAppsScript } from '../services/appsScriptService';
+import { generateWorkoutViaServer } from '../services/appsScriptService';
 import {
   generateLocalDemoPlan,
   generateWorkoutWithGemini,
@@ -28,6 +28,9 @@ interface AiGeneratorPageProps {
   admin: AdminSettings;
   activePlan: WorkoutPlan;
   isAdmin: boolean;
+  isServerMode: boolean;
+  serverUrl: string;
+  sessionToken: string;
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
   onSavePlan: (plan: WorkoutPlan) => void;
   onStartWorkout: (dayId: string) => void;
@@ -46,6 +49,9 @@ export function AiGeneratorPage({
   admin,
   activePlan,
   isAdmin,
+  isServerMode,
+  serverUrl,
+  sessionToken,
   onUpdateProfile,
   onSavePlan,
   onStartWorkout,
@@ -58,8 +64,8 @@ export function AiGeneratorPage({
   const [savedFlag, setSavedFlag] = useState(false);
 
   const activeDay = previewPlan.days[selectedDayIdx] ?? previewPlan.days[0];
-  const hasAppsScript = Boolean(admin.appsScriptUrl.trim());
-  const hasKey = Boolean(admin.apiKey.trim());
+  const hasAppsScript = isServerMode && Boolean(serverUrl.trim()) && Boolean(sessionToken);
+  const hasKey = !isServerMode && Boolean(admin.apiKey.trim());
   const hasAiBackend = hasAppsScript || hasKey;
 
   const handleGenerate = async () => {
@@ -69,9 +75,9 @@ export function AiGeneratorPage({
     try {
       let nextPlan: WorkoutPlan;
       if (hasAppsScript) {
-        nextPlan = await generateWorkoutViaAppsScript(
-          admin.appsScriptUrl,
-          admin.appsScriptToken,
+        nextPlan = await generateWorkoutViaServer(
+          serverUrl,
+          sessionToken,
           profile,
           admin.selectedModel,
         );
@@ -113,7 +119,7 @@ export function AiGeneratorPage({
             <button type="button" className="tag tag-indigo" onClick={onOpenAdmin} style={{ cursor: 'pointer' }}>
               <Sparkles size={13} />
               {hasAppsScript
-                ? `Apps Script • ${admin.selectedModel}`
+                ? `Servidor • ${admin.selectedModel}`
                 : hasKey
                   ? `Modelo: ${admin.selectedModel}`
                   : 'Modo Demo (sem chave)'}

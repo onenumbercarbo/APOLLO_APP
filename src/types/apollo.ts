@@ -166,7 +166,8 @@ export interface AppUserAccount {
   username: string;
   name: string;
   role: UserRole;
-  password: string;
+  password?: string;
+  hasPassword?: boolean;
   createdAt: string;
   active: boolean;
 }
