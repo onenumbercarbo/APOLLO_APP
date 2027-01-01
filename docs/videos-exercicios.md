@@ -1,11 +1,11 @@
-# Vídeos de exercícios: 31 comandos prontos
+# Vídeos de exercícios: 36 comandos prontos
 
 Cada comando gera um vídeo no mesmo padrão: horizontal, estúdio claro, mesmo atleta e músculo em vermelho. Eles estão em inglês porque os geradores costumam seguir melhor esse idioma.
 
 ## Como usar
 
-1. Comece pelo primeiro comando e ajuste até gostar do resultado. Não gere os 31 de uma vez.
-2. Se o gerador aceitar imagem de referência, use sempre a mesma: um quadro do vídeo de Supino Inclinado que já está no app. Isso ajuda a manter o atleta e o cenário iguais.
+1. Comece pelo primeiro comando e ajuste até gostar do resultado. Não gere os 36 de uma vez.
+2. Se o gerador aceitar imagem de referência, use sempre a mesma: a `referencia-padrao.png`, enviada junto com este arquivo. Ela serve para o atleta, o fundo e o destaque; o exercício e o equipamento vêm do comando. Isso ajuda a manter o atleta e o cenário iguais.
 3. Configure: formato 16:9, 1280 x 720, de 5 a 10 segundos, sem som.
 4. Confira o item **Conferir** de cada exercício. Se o movimento estiver errado, gere de novo. Na dúvida, peça a um profissional de educação física.
 5. Salve com o nome indicado, em MP4, de preferência com até 2 MB.
@@ -322,3 +322,53 @@ Photorealistic fitness demonstration video, horizontal 16:9. Static locked camer
 ```
 
 **Conferir:** De joelhos, o tronco se enrola. Não há rotação para os lados.
+
+### 32. Supino Inclinado com Halteres
+
+Arquivo: `supino-inclinado-halteres.mp4`
+
+```text
+Photorealistic fitness demonstration video, horizontal 16:9. Static locked camera, three-quarter view, full body and all equipment inside the frame with empty space on both sides. Seamless light gray studio, soft even light. Athletic man, short dark hair, navy blue t-shirt, dark gray shorts, black sneakers. Incline dumbbell bench press on a bench set at 30 degrees: one dumbbell in each hand, no barbell, he lowers both dumbbells beside the upper chest, then presses them up until the arms are straight. During the effort the upper chest muscles glow bright red like an anatomical overlay on the body; no other muscle glows. Slow controlled tempo, correct anatomy, two full repetitions, ending in the starting position for a seamless loop. No text, no logo, no other people, no camera movement.
+```
+
+**Conferir:** Um halter em cada mão, sem barra. Banco inclinado.
+
+### 33. Encolhimento com Halteres
+
+Arquivo: `encolhimento-halteres.mp4`
+
+```text
+Photorealistic fitness demonstration video, horizontal 16:9. Static locked camera, three-quarter view, full body and all equipment inside the frame with empty space on both sides. Seamless light gray studio, soft even light. Athletic man, short dark hair, navy blue t-shirt, dark gray shorts, black sneakers. Standing dumbbell shrug: one dumbbell in each hand at his sides, arms straight, he lifts both shoulders straight up toward the ears, pauses, then lowers them slowly. Elbows never bend. During the effort the upper trapezius muscles glow bright red like an anatomical overlay on the body; no other muscle glows. Slow controlled tempo, correct anatomy, two full repetitions, ending in the starting position for a seamless loop. No text, no logo, no other people, no camera movement.
+```
+
+**Conferir:** Um halter em cada mão. Os ombros sobem retos, sem girar.
+
+### 34. Desenvolvimento com Halteres
+
+Arquivo: `desenvolvimento-halteres.mp4`
+
+```text
+Photorealistic fitness demonstration video, horizontal 16:9. Static locked camera, three-quarter view, full body and all equipment inside the frame with empty space on both sides. Seamless light gray studio, soft even light. Athletic man, short dark hair, navy blue t-shirt, dark gray shorts, black sneakers. Seated dumbbell shoulder press: back against an upright bench, one dumbbell in each hand at ear height, palms facing forward the whole time, he presses both up until the arms are straight, then lowers them. During the effort the shoulder muscles glow bright red like an anatomical overlay on the body; no other muscle glows. Slow controlled tempo, correct anatomy, two full repetitions, ending in the starting position for a seamless loop. No text, no logo, no other people, no camera movement.
+```
+
+**Conferir:** Palmas viradas para a frente o tempo todo, sem girar os punhos.
+
+### 35. Elevação Frontal com Halteres
+
+Arquivo: `elevacao-frontal.mp4`
+
+```text
+Photorealistic fitness demonstration video, horizontal 16:9. Static locked camera, three-quarter view, full body and all equipment inside the frame with empty space on both sides. Seamless light gray studio, soft even light. Athletic man, short dark hair, navy blue t-shirt, dark gray shorts, black sneakers. Standing dumbbell front raise: one dumbbell in each hand in front of the thighs, no barbell, elbows slightly bent, he raises both arms straight forward to shoulder height, then lowers them slowly. During the effort the front shoulder muscles glow bright red like an anatomical overlay on the body; no other muscle glows. Slow controlled tempo, correct anatomy, two full repetitions, ending in the starting position for a seamless loop. No text, no logo, no other people, no camera movement.
+```
+
+**Conferir:** Um halter em cada mão, sem barra. Os braços param na altura dos ombros.
+
+### 36. Afundo com Halteres
+
+Arquivo: `afundo-passada.mp4`
+
+```text
+Photorealistic fitness demonstration video, horizontal 16:9. Static locked camera, three-quarter view, full body and all equipment inside the frame with empty space on both sides. Seamless light gray studio, soft even light. Athletic man, short dark hair, navy blue t-shirt, dark gray shorts, black sneakers. Stationary dumbbell split lunge: one dumbbell in each hand at his sides, no barbell, one foot forward and one back, torso upright, he lowers the back knee close to the floor, then pushes up through the front heel. During the effort the front thigh and glute muscles glow bright red like an anatomical overlay on the body; no other muscle glows. Slow controlled tempo, correct anatomy, two full repetitions, ending in the starting position for a seamless loop. No text, no logo, no other people, no camera movement.
+```
+
+**Conferir:** Um halter em cada mão, sem barra. O joelho de trás desce perto do chão.

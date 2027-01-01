@@ -14,7 +14,7 @@ interface ExerciseRef {
 /** Vídeo em loop do exercício. Sem vídeo, a ilustração; sem ela, um aviso. */
 function ExerciseVideo({ exercise }: { exercise: ExerciseRef }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { video, image, credited } = findExerciseMedia(exercise.exerciseId, exercise.name);
+  const { video, image, credited, note } = findExerciseMedia(exercise.exerciseId, exercise.name);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [playing, setPlaying] = useState(!reduceMotion);
   const [failed, setFailed] = useState(false);
@@ -50,6 +50,7 @@ function ExerciseVideo({ exercise }: { exercise: ExerciseRef }) {
           {playing ? <Pause size={20} /> : <Play size={20} />}
         </button>
       </div>
+      {note && <p className="credit">{note}</p>}
       {credited && (
         <p className="muted small credit">
           Vídeo: <a href="https://github.com/CodeWithCJ/SparkyFitnessExerciseLibrary" target="_blank" rel="noopener noreferrer">SparkyFitness Library</a>
