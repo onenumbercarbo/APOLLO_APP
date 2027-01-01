@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronRight, Loader2, Play, Sparkles } from 'lucide-react';
 import { HowToDialog } from '../components/ExerciseVideoPlayer';
 import { FirstPlanCard } from '../components/FirstPlanCard';
+import { PlanAnalysis } from '../components/PlanAnalysis';
 import { Choice, ErrorText, Field, Segmented } from '../components/ui';
 import type { ApolloStore } from '../hooks/useApolloStore';
 import { generateLocalDemoPlan, generateWorkoutWithGemini } from '../services/geminiService';
@@ -56,7 +57,7 @@ export function WorkoutsPage({ store, space, generating, onGenerating, onStart, 
         </button>
       </header>
       <PlanView plan={plan} initialDay={space.nextDayIndex} onStart={onStart} />
-      {plan.rationale && <p className="muted">{plan.rationale}</p>}
+      <PlanAnalysis profile={space.profile} plan={plan} />
     </div>
   );
 }
@@ -177,10 +178,8 @@ function Generator({ store, profile, firstPlan, onCancel, onSave }: {
   if (plan) {
     return (
       <div className="page page-narrow">
-        <div>
-          <h1 className="title-xl">{plan.name}</h1>
-          <p className="muted">{plan.rationale}</p>
-        </div>
+        <h1 className="title-xl">{plan.name}</h1>
+        <PlanAnalysis profile={draft} plan={plan} />
         <ErrorText>{error}</ErrorText>
         <div className="btn-row">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void generate()}>
@@ -190,7 +189,7 @@ function Generator({ store, profile, firstPlan, onCancel, onSave }: {
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onSave(plan)}>Usar este treino</button>
         </div>
         <PlanView key={plan.id} plan={plan} />
-        <button type="button" className="link-btn" onClick={onCancel}>Descartar e manter o treino atual</button>
+        <button type="button" className="link-btn" onClick={onCancel}>{firstPlan ? 'Descartar' : 'Descartar e manter o treino atual'}</button>
       </div>
     );
   }

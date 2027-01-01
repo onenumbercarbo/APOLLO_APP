@@ -96,7 +96,7 @@ export function CheckInDialog({ profile, firstPlan, previous, onClose, onSave }:
             hint={previous ? `Último: ${fmt(previous[m.key] ?? 0)} ${m.unit}` : undefined}
           />
         ))}
-        <details>
+        <details open={askPersonal}>
           <summary>Mais medidas da balança (opcional)</summary>
           <div className="grid-2">
             {EXTRA.map((m) => (

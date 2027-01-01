@@ -1,3 +1,4 @@
+import { GOAL_LABELS } from '../utils';
 import { EXERCISE_CATALOG } from '../data/exerciseCatalog';
 import { planFromAi } from './planFromAi';
 import type {
@@ -321,13 +322,13 @@ export function generateLocalDemoPlan(profile: UserProfile): WorkoutPlan {
   const splitName = selectedDays.map((d) => d.code).join('');
   const goalList =
     profile.goals && profile.goals.length > 0 ? profile.goals : [profile.goal];
-  const goalsJoined = goalList.join(', ');
+  const goalsJoined = goalList.map((g) => GOAL_LABELS[g].toLowerCase()).join(' e ');
 
   return {
     id: `plan-demo-${Date.now()}`,
     name: `Apollo • ${splitName}`,
     createdAt: new Date().toISOString(),
-    rationale: `Plano calculado neste aparelho, sem IA, para ${profile.sex}, ${profile.weightKg} kg (${profile.bodyFatPct}% gordura / ${profile.musclePct}% músculo) com foco em: ${goalsJoined}.`,
+    rationale: `Montado neste aparelho, sem IA, com foco em ${goalsJoined}.`,
     splitType: splitName,
     modelUsed: 'modo-demo-local',
     days: selectedDays,
