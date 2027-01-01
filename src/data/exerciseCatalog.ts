@@ -762,6 +762,7 @@ export const EXERCISE_CATALOG: ExerciseCatalogItem[] = [
   },
 ];
 
+/** Busca exata: um nome parecido pode ser outro exercício. */
 export function findCatalogExercise(
   id?: string,
   name?: string,
@@ -771,16 +772,8 @@ export function findCatalogExercise(
     if (byId) return byId;
   }
   if (name) {
-    const lower = name.toLowerCase();
-    const exact = EXERCISE_CATALOG.find(
-      (item) => item.name.toLowerCase() === lower,
-    );
-    if (exact) return exact;
-
-    const firstWord = lower.split(' ')[0];
-    return EXERCISE_CATALOG.find((item) =>
-      item.name.toLowerCase().includes(firstWord),
-    );
+    const lower = name.trim().toLowerCase();
+    return EXERCISE_CATALOG.find((item) => item.name.toLowerCase() === lower);
   }
   return undefined;
 }

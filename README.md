@@ -40,4 +40,4 @@ O site e o `Code.gs` mudam juntos. Ao publicar uma versão que altera o `Code.gs
 
 ## Créditos
 
-Vídeos de exercícios: [Your Move](https://ymove.app) e [SparkyFitness Exercise Library](https://github.com/CodeWithCJ/SparkyFitnessExerciseLibrary).
+Parte dos vídeos de exercícios: [SparkyFitness Exercise Library](https://github.com/CodeWithCJ/SparkyFitnessExerciseLibrary).

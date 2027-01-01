@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Minus, Plus } from 'lucide-react';
 import { HowToDialog } from '../components/ExerciseVideoPlayer';
 import { ConfirmDialog, Dialog } from '../components/ui';
-import { findCatalogExercise } from '../data/exerciseCatalog';
+import { findExerciseMedia } from '../data/exerciseMedia';
 import type { WorkoutDay, WorkoutSessionLog } from '../types/apollo';
-import { exerciseImage, fmt, lastWeight, parseNum } from '../utils';
+import { fmt, lastWeight, parseNum } from '../utils';
 
 interface SetDraft {
   previousWeight: number;
@@ -85,8 +85,7 @@ export function PlayerPage({ day, sessions, draftKey, onExit, onFinish }: Player
   const index = draft.current;
   const ex = day.exercises[index];
   const sets = draft.sets[index];
-  const catalog = findCatalogExercise(ex.exerciseId, ex.name);
-  const image = exerciseImage(ex.name, catalog?.movementPattern, ex.muscleGroup);
+  const image = findExerciseMedia(ex.exerciseId, ex.name).image;
   const last = lastWeight(sessions, ex.exerciseId);
   const inSeconds = /\d\s*s/i.test(ex.targetReps);
   const isLastExercise = index === day.exercises.length - 1;

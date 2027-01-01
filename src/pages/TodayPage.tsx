@@ -1,8 +1,8 @@
 import { Check, Play } from 'lucide-react';
 import { LineChart } from '../components/LineChart';
-import { findCatalogExercise } from '../data/exerciseCatalog';
+import { findExerciseMedia } from '../data/exerciseMedia';
 import type { BodyCheckIn, UserDataSpace, WorkoutDay } from '../types/apollo';
-import { currentWeek, daysAgo, exerciseCount, exerciseImage, fmt, sessionsThisWeek, shortDate } from '../utils';
+import { currentWeek, daysAgo, exerciseCount, fmt, sessionsThisWeek, shortDate } from '../utils';
 import { LoadProgress } from './EvolutionPage';
 
 interface TodayPageProps {
@@ -15,7 +15,7 @@ interface TodayPageProps {
 
 function dayImage(day: WorkoutDay): string | null {
   for (const ex of day.exercises) {
-    const img = exerciseImage(ex.name, findCatalogExercise(ex.exerciseId, ex.name)?.movementPattern, ex.muscleGroup);
+    const img = findExerciseMedia(ex.exerciseId, ex.name).image;
     if (img) return img;
   }
   return null;

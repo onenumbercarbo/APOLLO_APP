@@ -1,4 +1,4 @@
-import type { MovementPattern, UserGoal, WorkoutSessionLog } from './types/apollo';
+import type { UserGoal, WorkoutSessionLog } from './types/apollo';
 
 export const GOAL_LABELS: Record<UserGoal, string> = {
   hipertrofia: 'Hipertrofia',
@@ -82,23 +82,5 @@ export function lastWeight(sessions: WorkoutSessionLog[], exerciseId: string): n
     const found = sessions[i].exercises.find((e) => e.exerciseId === exerciseId);
     if (found) return found.maxWeight;
   }
-  return null;
-}
-
-/** Ilustração do exercício, quando existe uma no app. */
-export function exerciseImage(name: string, pattern?: MovementPattern, muscleGroup = ''): string | null {
-  const lower = name.toLowerCase();
-  const group = muscleGroup.toLowerCase();
-  const img = (file: string) => `${import.meta.env.BASE_URL}exercises/${file}.jpg`;
-  if (lower.includes('inclinado') && group.includes('peito')) return img('incline_press');
-  if (lower.includes('desenvolvimento') || (pattern === 'press' && group.includes('ombro'))) return img('overhead_press');
-  if (lower.includes('crucifixo') || lower.includes('crossover') || (pattern === 'fly' && group.includes('peito'))) return img('fly');
-  if (pattern === 'incline_press') return img('incline_press');
-  if (pattern === 'press') return img('press');
-  if (pattern === 'pull' && !/tr[ií]ceps/.test(group)) return img('pull');
-  if (pattern === 'row') return img('row');
-  if (pattern === 'shrug') return img('shrug');
-  if (pattern === 'raise') return img('lateral_raise');
-  if (pattern === 'curl' && /b[ií]ceps/.test(group)) return img('curl');
   return null;
 }

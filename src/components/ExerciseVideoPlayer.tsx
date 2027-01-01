@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Pause, Play } from 'lucide-react';
 import { findCatalogExercise } from '../data/exerciseCatalog';
-import { findExerciseVideo } from '../data/exerciseVideos';
-import { exerciseImage } from '../utils';
+import { findExerciseMedia } from '../data/exerciseMedia';
 import { Dialog } from './ui';
 
 interface ExerciseRef {
@@ -12,12 +11,10 @@ interface ExerciseRef {
   notes?: string;
 }
 
-/** Vídeo em loop do exercício, com a ilustração como alternativa. */
+/** Vídeo em loop do exercício. Sem vídeo, a ilustração; sem ela, um aviso. */
 function ExerciseVideo({ exercise }: { exercise: ExerciseRef }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const video = findExerciseVideo(exercise.exerciseId, exercise.name);
-  const catalog = findCatalogExercise(exercise.exerciseId, exercise.name);
-  const image = exerciseImage(exercise.name, catalog?.movementPattern, exercise.muscleGroup);
+  const { video, image, credited } = findExerciseMedia(exercise.exerciseId, exercise.name);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [playing, setPlaying] = useState(!reduceMotion);
   const [failed, setFailed] = useState(false);
@@ -33,7 +30,7 @@ function ExerciseVideo({ exercise }: { exercise: ExerciseRef }) {
     return image ? (
       <img src={image} alt={`Ilustração da execução de ${exercise.name}`} className="exercise-media" />
     ) : (
-      <p className="exercise-media empty">Sem demonstração para este exercício. Veja os passos abaixo ou busque no YouTube.</p>
+      <p className="exercise-media empty">Ainda não há vídeo deste exercício. Siga os passos abaixo ou busque no YouTube.</p>
     );
   }
   return (
@@ -41,8 +38,7 @@ function ExerciseVideo({ exercise }: { exercise: ExerciseRef }) {
       <div className="exercise-media">
         <video
           ref={videoRef}
-          src={video.url}
-          poster={video.poster}
+          src={video}
           loop
           muted
           playsInline
@@ -54,13 +50,11 @@ function ExerciseVideo({ exercise }: { exercise: ExerciseRef }) {
           {playing ? <Pause size={20} /> : <Play size={20} />}
         </button>
       </div>
-      <p className="muted small credit">
-        {video.credit === 'Your Move' ? (
-          <>Exercise video by <a href="https://ymove.app" target="_blank" rel="noopener noreferrer">Your Move</a></>
-        ) : (
-          <>Vídeo: <a href="https://github.com/CodeWithCJ/SparkyFitnessExerciseLibrary" target="_blank" rel="noopener noreferrer">SparkyFitness Library</a></>
-        )}
-      </p>
+      {credited && (
+        <p className="muted small credit">
+          Vídeo: <a href="https://github.com/CodeWithCJ/SparkyFitnessExerciseLibrary" target="_blank" rel="noopener noreferrer">SparkyFitness Library</a>
+        </p>
+      )}
     </div>
   );
 }
