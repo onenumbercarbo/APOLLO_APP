@@ -2,10 +2,13 @@ import type { UserProfile, WorkoutPlan } from '../types/apollo';
 import { exerciseCount, fmt, hasBodyData } from '../utils';
 
 /**
- * Leitura breve das medidas, calculada no aparelho, sem usar a IA.
- * Faixas: IMC da OMS (adultos) e do Ministério da Saúde (60 anos ou mais);
- * gordura por sexo e idade de Gallagher et al. (2000); massa esquelética e
- * gordura visceral dos manuais de balanças de bioimpedância Omron.
+ * Leitura breve das medidas, calculada no aparelho, sem usar a IA. Fontes das faixas:
+ * - IMC, 20 a 59 anos: OMS. 60 anos ou mais: SISVAN/Ministério da Saúde (22,0 já é baixo, 27,0 já é acima).
+ * - Gordura: Gallagher et al. (2000), por sexo e idade. O teto equivale ao IMC 25, por isso fica fora da faixa.
+ *   Os valores são da amostra branca do estudo, que foi até 79 anos.
+ * - Massa esquelética e gordura visceral: manuais Omron (HBF-510 e HBF-514). São escalas da marca:
+ *   a Tanita, por exemplo, mede gordura visceral de 1 a 59.
+ * O IMC é arredondado antes de classificar, para o texto nunca contradizer o número mostrado.
  */
 export interface BodyAnalysis {
   lines: string[];
@@ -26,10 +29,11 @@ const SKELETAL: Record<UserProfile['sex'], [Range, Range, Range]> = {
   masculino: [[33.3, 39.3], [33.1, 39.1], [32.9, 38.9]],
 };
 
-const place = (value: number, [low, high]: Range) => (value < low ? 'abaixo' : value > high ? 'acima' : 'dentro');
-
 function bmiText(bmi: number, age: number): string {
-  if (age >= 60) return bmi < 22 ? 'abaixo da faixa adequada para 60 anos ou mais' : bmi <= 27 ? 'na faixa adequada para 60 anos ou mais' : 'acima da faixa adequada para 60 anos ou mais';
+  if (age >= 60) {
+    const where = bmi <= 22 ? 'abaixo da' : bmi < 27 ? 'na' : 'acima da';
+    return `${where} faixa adequada para 60 anos ou mais`;
+  }
   if (bmi < 18.5) return 'abaixo do peso de referência';
   if (bmi < 25) return 'na faixa adequada';
   return bmi < 30 ? 'na faixa de sobrepeso' : 'na faixa de obesidade';
@@ -47,18 +51,23 @@ export function analyzeBody(profile: UserProfile): BodyAnalysis | null {
   }
 
   const lines = [`IMC de ${fmt(bmi)}, ${bmiText(bmi, age)}.`];
-  const fatRange = byAge(age, FAT[sex]);
-  const fat = place(bodyFatPct, fatRange);
-  lines.push(`Gordura de ${fmt(bodyFatPct)}%, ${fat} da faixa de referência para seu sexo e idade (${fatRange[0]}% a ${fatRange[1]}%).`);
-  if (bmi > (age >= 60 ? 27 : 24.9) && fat !== 'acima') {
+  const [fatLow, fatHigh] = byAge(age, FAT[sex]);
+  const fat = bodyFatPct < fatLow ? 'abaixo' : bodyFatPct < fatHigh ? 'dentro' : 'acima';
+  lines.push(`Gordura de ${fmt(bodyFatPct)}%, ${fat} da faixa de referência para seu sexo e idade (de ${fatLow}% a menos de ${fatHigh}%).`);
+  if (bmi >= (age >= 60 ? 27 : 25) && fat !== 'acima') {
     lines.push('O IMC não separa músculo de gordura. No seu caso, o percentual de gordura diz mais.');
   }
   if (skeletalMusclePct) {
-    const range = byAge(age, SKELETAL[sex]);
-    lines.push(`Massa muscular esquelética de ${fmt(skeletalMusclePct)}%, ${place(skeletalMusclePct, range)} da faixa de referência (${fmt(range[0])}% a ${fmt(range[1])}%).`);
+    const [low, high] = byAge(age, SKELETAL[sex]);
+    const where = skeletalMusclePct < low ? 'abaixo da' : skeletalMusclePct <= high ? 'dentro da' : 'acima da';
+    lines.push(`Massa muscular esquelética de ${fmt(skeletalMusclePct)}%, ${where} faixa normal das balanças Omron (${fmt(low)}% a ${fmt(high)}%).${skeletalMusclePct > high ? ' Costuma ser um bom sinal, comum em quem treina força.' : ''}`);
   }
   if (visceralFat) {
-    lines.push(`Gordura visceral em ${fmt(visceralFat)}, nível ${visceralFat < 10 ? 'normal' : visceralFat < 15 ? 'alto' : 'muito alto'}.`);
+    const level = visceralFat < 10 ? 'normal' : visceralFat < 15 ? 'alto' : 'muito alto';
+    lines.push(`Gordura visceral em ${fmt(visceralFat)}, nível ${level} na escala Omron.`);
+  }
+  if (skeletalMusclePct || visceralFat) {
+    lines.push('Se sua balança for de outra marca, compare a massa esquelética e a gordura visceral com o manual dela.');
   }
   return { lines, seeDoctor: bmi >= 30 || bmi < 18.5 || age >= 60 || (visceralFat ?? 0) >= 15 };
 }
