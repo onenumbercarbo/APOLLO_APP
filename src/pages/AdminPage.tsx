@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Link2,
   Loader2,
   Moon,
   Pencil,
@@ -23,7 +24,9 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import type { SyncStatus } from '../hooks/useApolloStore';
 import {
+  buildDeviceConnectLink,
   loadStateFromAppsScript,
   pingAppsScript,
   saveStateToAppsScript,
@@ -41,6 +44,9 @@ interface AdminPageProps {
   state: ApolloState;
   admin: AdminSettings;
   currentUserId: string;
+  syncStatus: SyncStatus;
+  lastSyncAt: string | null;
+  syncError: string | null;
   onUpdateAdmin: (patch: Partial<AdminSettings>) => void;
   onSetTheme: (theme: ThemeMode) => void;
   onAddUser: (input: {
@@ -69,6 +75,9 @@ export function AdminPage({
   state,
   admin,
   currentUserId,
+  syncStatus,
+  lastSyncAt,
+  syncError,
   onUpdateAdmin,
   onSetTheme,
   onAddUser,
@@ -584,7 +593,40 @@ export function AdminPage({
                 {gasBusy === 'pull' ? <Loader2 size={14} className="spin" /> : <CloudDownload size={14} />}
                 Baixar da nuvem
               </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={!admin.appsScriptUrl.trim()}
+                onClick={async () => {
+                  const link = buildDeviceConnectLink(
+                    admin.appsScriptUrl,
+                    admin.appsScriptToken,
+                  );
+                  try {
+                    await navigator.clipboard.writeText(link);
+                    onToast('Link copiado! Abra-o no outro aparelho para conectar e sincronizar.');
+                  } catch {
+                    window.prompt('Copie este link e abra no outro aparelho:', link);
+                  }
+                }}
+              >
+                <Link2 size={14} />
+                Link p/ outro aparelho
+              </button>
             </div>
+
+            {admin.appsScriptUrl.trim() && (
+              <div style={{ marginTop: 10, fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                <strong>Sync automático ativo:</strong>{' '}
+                {syncStatus === 'syncing'
+                  ? 'Sincronizando com o Google Sheets...'
+                  : syncStatus === 'synced' && lastSyncAt
+                    ? `Última sincronização às ${new Date(lastSyncAt).toLocaleTimeString('pt-BR')}.`
+                    : syncStatus === 'error'
+                      ? `Erro: ${syncError || 'verifique URL/token.'}`
+                      : 'Aguardando alterações para sincronizar.'}
+              </div>
+            )}
 
             {gasStatus && (
               <div
@@ -598,8 +640,9 @@ export function AdminPage({
             <div className="alert alert-info" style={{ marginTop: 12 }}>
               <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 1 }} />
               <span>
-                Use o código pronto em <code>apps-script/Code.gs</code> no repositório. Quando
-                configurado, o Apollo gera os treinos pelo Apps Script sem expor sua chave no navegador.
+                Use o <strong>Link p/ outro aparelho</strong> no seu celular para carregar
+                automaticamente seus usuários, senhas, treinos e evolução. Guarde esse link apenas
+                com você (ele contém o token de acesso).
               </span>
             </div>
           </div>

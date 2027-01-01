@@ -104,6 +104,58 @@ export async function loadStateFromAppsScript(
   };
 }
 
+function encodeBase64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBase64Url(value: string): string {
+  const pad = value.length % 4 === 0 ? '' : '='.repeat(4 - (value.length % 4));
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + pad;
+  const binary = atob(base64);
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+/** Gera link privado para conectar rapidamente outro aparelho ao mesmo servidor Apps Script */
+export function buildDeviceConnectLink(url: string, token: string): string {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const params = new URLSearchParams();
+  if (url.trim()) params.set('gas', encodeBase64Url(url.trim()));
+  if (token.trim()) params.set('t', encodeBase64Url(token.trim()));
+  return `${base}?${params.toString()}`;
+}
+
+/** Lê e limpa imediatamente parâmetros de conexão da barra de endereços */
+export function consumeDeviceConnectParams(): {
+  appsScriptUrl?: string;
+  appsScriptToken?: string;
+} | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const gas = params.get('gas');
+    const t = params.get('t');
+    if (!gas && !t) return null;
+
+    const result: { appsScriptUrl?: string; appsScriptToken?: string } = {};
+    if (gas) result.appsScriptUrl = decodeBase64Url(gas);
+    if (t) result.appsScriptToken = decodeBase64Url(t);
+
+    params.delete('gas');
+    params.delete('t');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+    return result;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateWorkoutViaAppsScript(
   url: string,
   token: string,

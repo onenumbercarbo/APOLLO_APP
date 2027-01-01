@@ -172,7 +172,7 @@ export function DashboardPage({
                 <span className="kpi-unit">%</span>
               </div>
               <div className={`kpi-delta ${muscleDelta >= 0 ? 'positive' : 'neutral'}`} style={{ marginTop: 6 }}>
-                <TrendingUp size={14} />
+                {muscleDelta >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 {muscleDelta >= 0 ? '+' : ''}
                 {fmt(muscleDelta)}% vs. anterior
               </div>
@@ -196,7 +196,7 @@ export function DashboardPage({
                 <span className="kpi-unit">kg</span>
               </div>
               <div className={`kpi-delta ${volumePct >= 0 ? 'positive' : 'neutral'}`} style={{ marginTop: 6 }}>
-                <TrendingUp size={14} />
+                {volumePct >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 {volumePct >= 0 ? '+' : ''}
                 {volumePct}% vs. ciclo anterior
               </div>

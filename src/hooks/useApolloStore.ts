@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_PLAN, INITIAL_STATE } from '../data/initialState';
+import {
+  consumeDeviceConnectParams,
+  loadStateFromAppsScript,
+  saveStateToAppsScript,
+} from '../services/appsScriptService';
 import type {
   AdminSettings,
   ApolloState,
@@ -12,6 +17,8 @@ import type {
   WorkoutPlan,
   WorkoutSessionLog,
 } from '../types/apollo';
+
+export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 const STORAGE_KEY = 'apollo_app_state_v1';
 const LAST_ACTIVE_KEY = 'apollo_last_active_at';
@@ -126,9 +133,20 @@ function normalizeState(
 }
 
 function loadState(): ApolloState {
+  const pairing = consumeDeviceConnectParams();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_STATE;
+    if (!raw) {
+      if (!pairing) return INITIAL_STATE;
+      return {
+        ...INITIAL_STATE,
+        admin: {
+          ...INITIAL_STATE.admin,
+          ...(pairing.appsScriptUrl ? { appsScriptUrl: pairing.appsScriptUrl } : {}),
+          ...(pairing.appsScriptToken ? { appsScriptToken: pairing.appsScriptToken } : {}),
+        },
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<ApolloState>;
     const lastActive = readLastActive();
     const isExpired =
@@ -136,6 +154,13 @@ function loadState(): ApolloState {
       !lastActive ||
       Date.now() - lastActive > SESSION_TIMEOUT_MS;
     const next = normalizeState(parsed, isExpired);
+    if (pairing) {
+      next.admin = {
+        ...next.admin,
+        ...(pairing.appsScriptUrl ? { appsScriptUrl: pairing.appsScriptUrl } : {}),
+        ...(pairing.appsScriptToken ? { appsScriptToken: pairing.appsScriptToken } : {}),
+      };
+    }
     if (!isExpired && next.currentUserId) {
       writeLastActive();
     } else if (isExpired) {
@@ -149,6 +174,90 @@ function loadState(): ApolloState {
 
 export function useApolloStore() {
   const [state, setState] = useState<ApolloState>(loadState);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const initialPullDoneRef = useRef(false);
+  const lastPushedPayloadRef = useRef<string>('');
+  const pulledUrlRef = useRef<string>('');
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const applyRemoteState = useCallback((remote: Partial<ApolloState>) => {
+    setState((prev) => {
+      const merged = normalizeState(
+        {
+          ...prev,
+          ...remote,
+          currentUserId: prev.currentUserId,
+          admin: {
+            ...prev.admin,
+            ...remote.admin,
+            apiKey: prev.admin.apiKey,
+            appsScriptUrl: prev.admin.appsScriptUrl,
+            appsScriptToken: prev.admin.appsScriptToken,
+          },
+        },
+        prev.currentUserId === null,
+      );
+      lastPushedPayloadRef.current = JSON.stringify({
+        users: merged.users,
+        userDataById: merged.userDataById,
+        activePlan: merged.activePlan,
+        checkIns: merged.checkIns,
+        sessions: merged.sessions,
+        theme: merged.admin.theme,
+        selectedModel: merged.admin.selectedModel,
+        checkInIntervalDays: merged.admin.checkInIntervalDays,
+      });
+      return merged;
+    });
+  }, []);
+
+  const syncPullNow = useCallback(
+    async (overrideUrl?: string, overrideToken?: string) => {
+      const url = (overrideUrl ?? stateRef.current.admin.appsScriptUrl).trim();
+      const token = (overrideToken ?? stateRef.current.admin.appsScriptToken).trim();
+      if (!url) {
+        return { ok: false as const, message: 'URL do Apps Script não configurada.' };
+      }
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const res = await loadStateFromAppsScript(url, token);
+        if (overrideUrl !== undefined || overrideToken !== undefined) {
+          setState((prev) => ({
+            ...prev,
+            admin: {
+              ...prev.admin,
+              appsScriptUrl: url,
+              appsScriptToken: token,
+            },
+          }));
+        }
+        if (res.state) {
+          applyRemoteState(res.state);
+          setLastSyncAt(res.updatedAt || new Date().toISOString());
+          setSyncStatus('synced');
+          initialPullDoneRef.current = true;
+          pulledUrlRef.current = url;
+          return { ok: true as const, hasData: true, updatedAt: res.updatedAt };
+        }
+        setSyncStatus('idle');
+        initialPullDoneRef.current = true;
+        pulledUrlRef.current = url;
+        return { ok: true as const, hasData: false };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Erro ao sincronizar da nuvem.';
+        setSyncStatus('error');
+        setSyncError(msg);
+        initialPullDoneRef.current = true;
+        return { ok: false as const, message: msg };
+      }
+    },
+    [applyRemoteState],
+  );
 
   useEffect(() => {
     try {
@@ -161,6 +270,77 @@ export function useApolloStore() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.admin.theme);
   }, [state.admin.theme]);
+
+  // Pull automático da nuvem ao abrir o app ou configurar o Apps Script
+  useEffect(() => {
+    const url = state.admin.appsScriptUrl.trim();
+    const token = state.admin.appsScriptToken.trim();
+    if (!url) {
+      initialPullDoneRef.current = false;
+      pulledUrlRef.current = '';
+      return;
+    }
+    const key = `${url}|${token}`;
+    if (pulledUrlRef.current === key) return;
+    const timer = window.setTimeout(() => {
+      pulledUrlRef.current = key;
+      void syncPullNow(url, token);
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [state.admin.appsScriptUrl, state.admin.appsScriptToken, syncPullNow]);
+
+  // Push automático (debounce 2s) quando houver alterações locais enquanto logado
+  useEffect(() => {
+    const url = state.admin.appsScriptUrl.trim();
+    if (!url || !state.currentUserId || !initialPullDoneRef.current) return;
+
+    const fingerprint = JSON.stringify({
+      users: state.users,
+      userDataById: state.userDataById,
+      activePlan: state.activePlan,
+      checkIns: state.checkIns,
+      sessions: state.sessions,
+      theme: state.admin.theme,
+      selectedModel: state.admin.selectedModel,
+      checkInIntervalDays: state.admin.checkInIntervalDays,
+    });
+
+    if (fingerprint === lastPushedPayloadRef.current) return;
+
+    const timer = window.setTimeout(async () => {
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const res = await saveStateToAppsScript(
+          url,
+          state.admin.appsScriptToken,
+          stateRef.current,
+        );
+        lastPushedPayloadRef.current = fingerprint;
+        setLastSyncAt(res.updatedAt);
+        setSyncStatus('synced');
+      } catch (err) {
+        setSyncStatus('error');
+        setSyncError(
+          err instanceof Error ? err.message : 'Falha ao salvar na nuvem.',
+        );
+      }
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    state.admin.appsScriptUrl,
+    state.admin.appsScriptToken,
+    state.admin.theme,
+    state.admin.selectedModel,
+    state.admin.checkInIntervalDays,
+    state.currentUserId,
+    state.users,
+    state.userDataById,
+    state.activePlan,
+    state.checkIns,
+    state.sessions,
+  ]);
 
   // Mantém a sessão ativa enquanto o app é usado e desloga após 2h sem acesso/atividade
   useEffect(() => {
@@ -586,19 +766,7 @@ export function useApolloStore() {
   };
 
   const replaceSyncedState = (remote: Partial<ApolloState>) => {
-    setState((prev) =>
-      normalizeState({
-        ...prev,
-        ...remote,
-        admin: {
-          ...prev.admin,
-          ...remote.admin,
-          apiKey: prev.admin.apiKey,
-          appsScriptUrl: prev.admin.appsScriptUrl,
-          appsScriptToken: prev.admin.appsScriptToken,
-        },
-      }),
-    );
+    applyRemoteState(remote);
   };
 
   const resetDemoData = () => {
@@ -632,6 +800,10 @@ export function useApolloStore() {
     state,
     currentUser,
     isAdmin,
+    syncStatus,
+    lastSyncAt,
+    syncError,
+    syncPullNow,
     setTheme,
     toggleTheme,
     updateProfile,

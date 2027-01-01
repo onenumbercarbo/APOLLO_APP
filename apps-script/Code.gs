@@ -142,7 +142,16 @@ function handleSaveState(state) {
 
   var stateSheet = ensureSheet(ss, 'Estado', ['AtualizadoEm', 'EstadoJSON']);
   var serialized = JSON.stringify(safeState);
-  stateSheet.getRange(2, 1, 1, 2).setValues([[nowIso, serialized]]);
+  var chunkSize = 45000;
+  var chunks = [];
+  for (var i = 0; i < serialized.length; i += chunkSize) {
+    chunks.push(serialized.slice(i, i + chunkSize));
+  }
+  var maxCols = Math.max(stateSheet.getLastColumn(), chunks.length + 1);
+  if (maxCols > 1) {
+    stateSheet.getRange(2, 1, 1, maxCols).clearContent();
+  }
+  stateSheet.getRange(2, 1, 1, chunks.length + 1).setValues([[nowIso].concat(chunks)]);
 
   // Aba legível de Check-ins
   if (Array.isArray(safeState.checkIns)) {
@@ -218,16 +227,19 @@ function handleLoadState() {
     });
   }
 
-  var updatedAt = stateSheet.getRange(2, 1).getValue();
-  var raw = stateSheet.getRange(2, 2).getValue();
-  if (!raw) {
+  var lastCol = Math.max(stateSheet.getLastColumn(), 2);
+  var row = stateSheet.getRange(2, 1, 1, lastCol).getValues()[0];
+  var updatedRaw = row[0];
+  var updatedAt = updatedRaw instanceof Date ? updatedRaw.toISOString() : String(updatedRaw || '');
+  var combined = row.slice(1).join('');
+  if (!combined) {
     return jsonResponse({ ok: true, state: null });
   }
 
   return jsonResponse({
     ok: true,
     updatedAt: updatedAt,
-    state: JSON.parse(String(raw)),
+    state: JSON.parse(combined),
   });
 }
 

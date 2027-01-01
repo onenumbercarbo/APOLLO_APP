@@ -17,6 +17,10 @@ export default function App() {
     state,
     currentUser,
     isAdmin,
+    syncStatus,
+    lastSyncAt,
+    syncError,
+    syncPullNow,
     setTheme,
     toggleTheme,
     updateProfile,
@@ -55,7 +59,12 @@ export default function App() {
     return (
       <LoginPage
         theme={state.admin.theme}
+        appsScriptUrl={state.admin.appsScriptUrl}
+        appsScriptToken={state.admin.appsScriptToken}
+        syncStatus={syncStatus}
+        syncError={syncError}
         onToggleTheme={toggleTheme}
+        onSyncPull={syncPullNow}
         onLogin={(username, password) => {
           const res = loginUser(username, password);
           if (res.ok) {
@@ -181,6 +190,9 @@ export default function App() {
             state={state}
             admin={state.admin}
             currentUserId={currentUser.id}
+            syncStatus={syncStatus}
+            lastSyncAt={lastSyncAt}
+            syncError={syncError}
             onUpdateAdmin={updateAdmin}
             onSetTheme={setTheme}
             onAddUser={addUser}
