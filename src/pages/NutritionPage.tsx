@@ -42,7 +42,7 @@ export function NutritionPage({ profile, onFillData }: { profile: UserProfile; o
         <h2 id="nutri-care" className="title-md">Antes de seguir</h2>
         <p>
           São estimativas gerais, não uma dieta. Procure um nutricionista ou médico antes de mudar a alimentação se você está grávida ou
-          amamentando, ou se tem diabetes, doença nos rins, no fígado ou no coração, ou histórico de transtorno alimentar.
+          amamentando, ou se tem diabetes, doença nos rins, no fígado ou no coração (como insuficiência cardíaca), ou histórico de transtorno alimentar.
         </p>
       </section>
 
@@ -51,7 +51,7 @@ export function NutritionPage({ profile, onFillData }: { profile: UserProfile; o
         <dl className="tips">
           <div>
             <dt>Líquidos</dt>
-            <dd>Beba aos poucos, ao longo do dia. Em dias de treino, some cerca de meio litro por hora de exercício. No calor, pode precisar de mais.</dd>
+            <dd>Beba aos poucos, ao longo do dia. Em dias de treino, some cerca de meio litro por hora de exercício. Em treino intenso ou com muito calor, chegue perto de 800 ml por hora.</dd>
           </div>
           <div>
             <dt>Proteína</dt>
@@ -95,9 +95,13 @@ function HowWeCalculate({ guide, profile }: { guide: NutritionGuide; profile: Us
           de treino por semana, multiplicamos por {fmt(guide.activityFactor, 3)} e ajustamos ao objetivo. Em algumas pessoas o gasto real é bem diferente.
         </p>
         <p>Proteína: {span(guide.proteinPerKg)} g por kg de peso, dentro da faixa da Sociedade Internacional de Nutrição Esportiva para quem treina.</p>
-        <p>Gorduras: 25% a 30% das calorias. Carboidrato: o que falta para completar o total.</p>
-        <p>Líquidos: {span(guide.liquidsPerKg)} ml por kg de peso. É uma regra prática, não uma norma oficial.</p>
-        {guide.adjustedWeight && <p>Para proteína e líquidos, usamos um peso ajustado, porque o peso total daria valores altos demais.</p>}
+        <p>Gorduras: {guide.fatShare[0] * 100}% a {guide.fatShare[1] * 100}% das calorias, com um mínimo conforme o peso. Carboidrato: o que falta para completar o total.</p>
+        <p>
+          Líquidos: {span(guide.liquidsPerKg)} ml por kg de peso, estimativa usada na nutrição clínica.
+          {guide.liquidsFloor > 0 && ` A partir dos 60 anos, o mínimo é de ${fmt(guide.liquidsFloor)} litros, da sociedade europeia ESPEN.`}
+          {' '}No treino, a referência do Colégio Americano de Medicina do Esporte é de 400 a 800 ml por hora.
+        </p>
+        {guide.adjustedWeight && <p>Para proteína e líquidos, usamos um peso ajustado, porque sua gordura está acima da referência e o peso total daria valores altos demais.</p>}
         <p>Os números mudam quando você faz um check-in ou troca o objetivo ao gerar um treino.</p>
       </div>
     </details>
