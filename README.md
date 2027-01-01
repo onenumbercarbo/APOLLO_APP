@@ -7,6 +7,7 @@ Aplicativo web para criar treinos de academia, registrar cargas e acompanhar a e
 - **Hoje:** próximo treino, treinos da semana e últimas medidas.
 - **Treinos:** plano atual, como fazer cada exercício e gerador de treino com IA em 3 passos.
 - **Treino em andamento:** carga e repetições por série, tempo de descanso e recordes. Só as séries marcadas entram no histórico.
+- **Nutrição:** líquidos, calorias e nutrientes sugeridos por dia e estimativa dos nutrientes de uma refeição por foto. A foto exige o servidor.
 - **Evolução:** carga máxima por exercício e histórico de check-ins.
 - **Conta:** senha, aparelhos conectados, cópia dos dados, exclusão dos dados e aparência.
 - **Administração:** pessoas, registro de segurança, modelo de IA e conexão. Só para administradores.

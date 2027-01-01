@@ -273,7 +273,7 @@ function AiSettings({ store, api, onToast }: AdminProps) {
           Testar a IA
         </button>
         {result && (result.ok ? <p role="status" className="accent">{result.text}</p> : <ErrorText>{result.text}</ErrorText>)}
-        <p className="muted small">Cada pessoa pode gerar 10 treinos por dia. O limite é ajustado nas propriedades do Apps Script.</p>
+        <p className="muted small">Cada pessoa pode gerar 10 treinos e analisar 6 fotos de refeição por dia. Os limites são ajustados nas propriedades do Apps Script.</p>
       </fieldset>
       <section className="card stack-sm">
         <label className="select-title">

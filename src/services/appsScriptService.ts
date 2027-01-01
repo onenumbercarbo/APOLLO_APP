@@ -3,6 +3,7 @@ import type {
   AppSettings,
   AppUserAccount,
   DeviceSession,
+  MealAnalysis,
   SecurityEvent,
   UserDataSpace,
   UserProfile,
@@ -99,6 +100,8 @@ export function createServerApi(url: string, sessionToken: string) {
       });
       return planFromAi(r.plan, r.modelUsed);
     },
+    analyzeMeal: (image: string, caption: string) =>
+      call<{ meal: MealAnalysis }>('analyze_meal', { image, caption }).then((r) => r.meal),
     admin: {
       securityLog: () => call<{ events: SecurityEvent[] }>('admin_security_log').then((r) => r.events),
       createUser: (input: { name: string; username: string; role: UserRole }) =>

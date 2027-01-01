@@ -187,3 +187,28 @@ export interface UserDataSpace {
   lastCheckInPromptDismissedAt: string | null;
   nextDayIndex: number;
 }
+
+/** Nutrientes de uma porção. As calorias são calculadas no servidor. */
+export interface MealValues {
+  porcao_g: number;
+  proteina_g: number;
+  carboidrato_g: number;
+  gordura_g: number;
+  alcool_g: number;
+  calorias_kcal: number;
+}
+
+export interface MealEstimate {
+  min: MealValues;
+  provavel: MealValues;
+  max: MealValues;
+}
+
+export interface MealAnalysis {
+  imagem_valida: boolean;
+  motivo_invalida: string;
+  referencia_escala: string;
+  itens: (MealEstimate & { nome: string; incertezas: string[] })[];
+  /** Cada opção já traz os valores corrigidos do item. */
+  perguntas: { item: number; pergunta: string; opcoes: (MealEstimate & { texto: string })[] }[];
+}

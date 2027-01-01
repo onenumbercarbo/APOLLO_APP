@@ -152,7 +152,7 @@ export default function App() {
         {activeTab === 'workouts' && (
           <WorkoutsPage store={store} space={space} generating={generating} onGenerating={setGenerating} onStart={setActiveDay} onToast={showToast} onCreateFirstPlan={createFirstPlan} />
         )}
-        {activeTab === 'nutrition' && <NutritionPage profile={space.profile} onFillData={() => setCheckIn(true)} />}
+        {activeTab === 'nutrition' && <NutritionPage store={store} profile={space.profile} onFillData={() => setCheckIn(true)} />}
         {activeTab === 'evolution' && <EvolutionPage space={space} onCheckIn={() => setCheckIn(true)} />}
         {activeTab === 'account' && (
           <AccountPage store={store} onOpenAdmin={() => setTab('admin')} onLogout={() => void exit()} onToast={showToast} />

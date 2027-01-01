@@ -1,10 +1,12 @@
+import { MealPhoto } from '../components/MealPhoto';
 import { MIN_AGE, nutritionGuide, type NutritionGuide } from '../data/nutrition';
+import type { ApolloStore } from '../hooks/useApolloStore';
 import type { UserProfile } from '../types/apollo';
 import { fmt, hasBodyData } from '../utils';
 
 const span = ([low, high]: [number, number]) => (low === high ? fmt(low) : `${fmt(low)} a ${fmt(high)}`);
 
-export function NutritionPage({ profile, onFillData }: { profile: UserProfile; onFillData: () => void }) {
+export function NutritionPage({ store, profile, onFillData }: { store: ApolloStore; profile: UserProfile; onFillData: () => void }) {
   const guide = nutritionGuide(profile);
   if (!hasBodyData(profile)) {
     return (
@@ -33,6 +35,7 @@ export function NutritionPage({ profile, onFillData }: { profile: UserProfile; o
             <Amount label="Carboidrato" value={span(guide.carbs)} unit="g" />
           </div>
           <p>{guide.why} O restante vem das gorduras, de {span(guide.fat)} g.</p>
+          {store.api && <MealPhoto store={store} dailyCalories={guide.calories} />}
         </>
       ) : (
         <p className="card">Antes dos {MIN_AGE} anos, as necessidades mudam com o crescimento. Por isso o app não sugere quantidades. Um nutricionista pode orientar você.</p>

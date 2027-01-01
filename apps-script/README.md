@@ -16,12 +16,13 @@ Faça uma cópia da planilha antes de atualizar (**Arquivo > Fazer uma cópia**)
 
 | Propriedade | Uso |
 |---|---|
-| `GEMINI_API_KEY` | Chave da IA. Necessária para gerar treinos com IA |
+| `GEMINI_API_KEY` | Chave da IA. Necessária para gerar treinos e analisar fotos de refeição |
 | `ADMIN_USERNAME` | Opcional. Usuário do primeiro administrador (padrão: `admin`) |
 | `ADMIN_PASSWORD` | Opcional. Senha temporária do primeiro administrador, com 10 caracteres ou mais. Apague depois do primeiro acesso |
 | `SPREADSHEET_ID` | Opcional. Só para script fora da planilha |
 | `AI_DAILY_LIMIT_USER` | Opcional. Treinos com IA por pessoa por dia (padrão: 10) |
-| `AI_DAILY_LIMIT_TOTAL` | Opcional. Treinos com IA por dia, somando todos (padrão: 100) |
+| `AI_DAILY_LIMIT_MEALS` | Opcional. Fotos de refeição por pessoa por dia (padrão: 6) |
+| `AI_DAILY_LIMIT_TOTAL` | Opcional. Treinos e fotos por dia, somando todos (padrão: 100) |
 | `PASSWORD_PEPPER` | Criada pelo servidor. **Não apague nem altere:** sem ela nenhuma senha funciona |
 
 ## Depois de atualizar
@@ -45,6 +46,7 @@ Faça uma cópia da planilha antes de atualizar (**Arquivo > Fazer uma cópia**)
 - Cada pessoa recebe só os próprios dados. As rotas de administração são conferidas no servidor.
 - O servidor valida os dados e os grava como texto, para que nada vire fórmula na planilha.
 - Excluir uma conta apaga também treinos, medidas e sessões.
+- As fotos de refeição são enviadas ao Gemini e não são gravadas na planilha. Na cota gratuita do Gemini, o Google pode usar o conteúdo enviado para melhorar seus produtos. Com faturamento ativo, os termos são outros.
 - O registro de segurança guarda os últimos 1.000 eventos e mostra os de 30 dias.
 
 ## Recuperar o acesso do administrador
