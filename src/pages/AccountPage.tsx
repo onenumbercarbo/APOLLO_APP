@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Download, KeyRound, Lock, LogOut, Monitor, Settings, Smartphone, Trash2, Upload } from 'lucide-react';
+import { ChevronRight, Download, KeyRound, Lock, LogOut, Monitor, Settings, Smartphone, Trash2, Upload, User } from 'lucide-react';
 import { ConfirmDialog, Dialog, ErrorText, Field, NewPasswordForm, Segmented, SubmitButton } from '../components/ui';
+import { PersonalDialog } from '../components/PersonalDialog';
 import type { ApolloStore } from '../hooks/useApolloStore';
 import { testGeminiConnection } from '../services/geminiService';
 import type { DeviceSession } from '../types/apollo';
-import { dateTime, daysAgo } from '../utils';
+import { dateTime, daysAgo, hasBodyData } from '../utils';
 
 interface AccountPageProps {
   store: ApolloStore;
@@ -36,7 +37,7 @@ function Row({ icon: Icon, title, text, danger, onClick }: {
 
 export function AccountPage({ store, onOpenAdmin, onLogout, onToast }: AccountPageProps) {
   const user = store.currentUser!;
-  const [dialog, setDialog] = useState<'password' | 'delete' | 'ai' | null>(null);
+  const [dialog, setDialog] = useState<'password' | 'delete' | 'ai' | 'personal' | null>(null);
   const [importing, setImporting] = useState('');
   const [moving, setMoving] = useState<{ id: string; name: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -81,6 +82,9 @@ export function AccountPage({ store, onOpenAdmin, onLogout, onToast }: AccountPa
       <section>
         <h2 className="title-md">Meus dados</h2>
         <ul className="list">
+          {store.space && hasBodyData(store.space.profile) && (
+            <Row icon={User} title="Altura, peso, idade e sexo" text="Corrigir sem gerar outro treino" onClick={() => setDialog('personal')} />
+          )}
           <Row icon={Download} title="Baixar uma cópia" text="Treinos, cargas e check-ins" onClick={download} />
           <Row icon={Upload} title="Restaurar uma cópia" text="Substitui os dados atuais" onClick={() => fileRef.current?.click()} />
           {store.isServerMode && store.localProfiles.map((p) => (
@@ -120,6 +124,17 @@ export function AccountPage({ store, onOpenAdmin, onLogout, onToast }: AccountPa
         Sair
       </button>
 
+      {dialog === 'personal' && store.space && (
+        <PersonalDialog
+          profile={store.space.profile}
+          onClose={close}
+          onSave={(patch) => {
+            store.correctProfile(patch);
+            close();
+            onToast('Dados corrigidos.');
+          }}
+        />
+      )}
       {dialog === 'password' && (
         <Dialog title="Trocar minha senha" onClose={close}>
           <NewPasswordForm
