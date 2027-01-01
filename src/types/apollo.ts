@@ -30,7 +30,7 @@ export type MovementPattern =
   | 'core'
   | 'calf';
 
-export type NavTab = 'today' | 'workouts' | 'evolution' | 'account' | 'admin';
+export type NavTab = 'today' | 'workouts' | 'nutrition' | 'evolution' | 'account' | 'admin';
 
 export interface ExerciseCatalogItem {
   id: string;

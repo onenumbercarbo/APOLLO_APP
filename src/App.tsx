@@ -8,6 +8,7 @@ import { AccountPage } from './pages/AccountPage';
 import { AdminPage } from './pages/AdminPage';
 import { EvolutionPage } from './pages/EvolutionPage';
 import { CreatePasswordPage, LoginPage } from './pages/LoginPage';
+import { NutritionPage } from './pages/NutritionPage';
 import { PlayerPage } from './pages/PlayerPage';
 import { SummaryPage, type Summary } from './pages/SummaryPage';
 import { TodayPage } from './pages/TodayPage';
@@ -151,6 +152,7 @@ export default function App() {
         {activeTab === 'workouts' && (
           <WorkoutsPage store={store} space={space} generating={generating} onGenerating={setGenerating} onStart={setActiveDay} onToast={showToast} onCreateFirstPlan={createFirstPlan} />
         )}
+        {activeTab === 'nutrition' && <NutritionPage profile={space.profile} onFillData={() => setCheckIn(true)} />}
         {activeTab === 'evolution' && <EvolutionPage space={space} onCheckIn={() => setCheckIn(true)} />}
         {activeTab === 'account' && (
           <AccountPage store={store} onOpenAdmin={() => setTab('admin')} onLogout={() => void exit()} onToast={showToast} />

@@ -39,10 +39,18 @@ function bmiText(bmi: number, age: number): string {
   return bmi < 30 ? 'na faixa de sobrepeso' : 'na faixa de obesidade';
 }
 
+/** IMC com uma casa decimal. */
+export const calcBmi = ({ weightKg, heightCm }: UserProfile) => Math.round((weightKg / (heightCm / 100) ** 2) * 10) / 10;
+
+export function bodyFatStatus({ age, sex, bodyFatPct }: UserProfile): 'abaixo' | 'dentro' | 'acima' {
+  const [low, high] = byAge(age, FAT[sex]);
+  return bodyFatPct < low ? 'abaixo' : bodyFatPct < high ? 'dentro' : 'acima';
+}
+
 export function analyzeBody(profile: UserProfile): BodyAnalysis | null {
   if (!hasBodyData(profile)) return null;
-  const { age, sex, heightCm, weightKg, bodyFatPct, skeletalMusclePct, visceralFat } = profile;
-  const bmi = Math.round((weightKg / (heightCm / 100) ** 2) * 10) / 10;
+  const { age, sex, bodyFatPct, skeletalMusclePct, visceralFat } = profile;
+  const bmi = calcBmi(profile);
   if (age < 20) {
     return {
       lines: [`IMC de ${fmt(bmi)} e gordura de ${fmt(bodyFatPct)}%. Antes dos 20 anos, a avaliação depende da fase de crescimento, por isso o app não classifica estes valores.`],
@@ -52,7 +60,7 @@ export function analyzeBody(profile: UserProfile): BodyAnalysis | null {
 
   const lines = [`IMC de ${fmt(bmi)}, ${bmiText(bmi, age)}.`];
   const [fatLow, fatHigh] = byAge(age, FAT[sex]);
-  const fat = bodyFatPct < fatLow ? 'abaixo' : bodyFatPct < fatHigh ? 'dentro' : 'acima';
+  const fat = bodyFatStatus(profile);
   lines.push(`Gordura de ${fmt(bodyFatPct)}%, ${fat} da faixa de referência para seu sexo e idade (de ${fatLow}% a menos de ${fatHigh}%).`);
   if (bmi >= (age >= 60 ? 27 : 25) && fat !== 'acima') {
     lines.push('O IMC não separa músculo de gordura. No seu caso, o percentual de gordura diz mais.');

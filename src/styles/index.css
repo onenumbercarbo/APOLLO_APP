@@ -142,7 +142,7 @@ summary::-webkit-details-marker { display: none; }
 .page { display: flex; flex-direction: column; gap: 20px; max-width: 1120px; margin: 0 auto; }
 .nav { position: fixed; z-index: 10; inset: auto 0 0; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .brand, .nav .nav-admin, .desktop-only { display: none; }
-.nav nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nav nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 68px; color: var(--muted); font-weight: 600; font-size: 0.8125rem; }
 .nav [aria-current] { color: var(--accent); }
 .nav button:focus-visible { outline-offset: -4px; }
@@ -177,6 +177,11 @@ summary::-webkit-details-marker { display: none; }
 @media (max-width: 479px) { .metric:last-child { grid-column: 1 / -1; } .metric:last-child .chart { max-width: 160px; } }
 .metric { padding: 14px 16px; }
 .metric .chart { margin-top: 10px; }
+.nutrition .metric { grid-column: auto; }
+.nutrition .metric-value { font-size: 1.75rem; }
+.tips { display: grid; gap: 14px; }
+.tips dt { font-weight: 600; }
+.tips dd { margin: 0; color: var(--muted); }
 .metric-value { font: 600 2.25rem/1.15 var(--display); }
 .metric-value small { font-size: 0.55em; color: var(--muted); }
 

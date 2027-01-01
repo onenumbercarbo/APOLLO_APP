@@ -1,9 +1,10 @@
-import { Dumbbell, House, Settings, TrendingUp, User } from 'lucide-react';
+import { Apple, Dumbbell, House, Settings, TrendingUp, User } from 'lucide-react';
 import type { NavTab } from '../types/apollo';
 
 const ITEMS: { id: NavTab; label: string; icon: typeof House }[] = [
   { id: 'today', label: 'Hoje', icon: House },
   { id: 'workouts', label: 'Treinos', icon: Dumbbell },
+  { id: 'nutrition', label: 'Nutrição', icon: Apple },
   { id: 'evolution', label: 'Evolução', icon: TrendingUp },
   { id: 'account', label: 'Conta', icon: User },
   { id: 'admin', label: 'Administração', icon: Settings },
