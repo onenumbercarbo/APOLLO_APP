@@ -38,6 +38,10 @@ Cada push na branch `main` publica o site pelo workflow `.github/workflows/deplo
 
 O site e o `Code.gs` mudam juntos. Ao publicar uma versão que altera o `Code.gs`, atualize também a implantação do Apps Script.
 
+## Animações dos exercícios
+
+Cada exercício do catálogo tem um vídeo em `public/videos/<id>.mp4`. Para alterar ou criar um, veja [tools/animacoes](tools/animacoes/README.md).
+
 ## Créditos
 
-Parte dos vídeos de exercícios: [SparkyFitness Exercise Library](https://github.com/CodeWithCJ/SparkyFitnessExerciseLibrary).
+Corpo do boneco: [MakeHuman](https://github.com/makehumancommunity/makehuman), modelo em domínio público (CC0 1.0).
